@@ -58,6 +58,8 @@ export function PageBuilder({
     onSubmitForReview,
     onApprove,
     onReject,
+    onPublish,
+    isPublishing = false,
 }: PageBuilderProps) {
     const __ = useTranslation();
     const {
@@ -328,6 +330,7 @@ export function PageBuilder({
                 pageId={data.page.id}
                 pageTitle={data.page.title}
                 isPublished={data.page.is_published}
+                hasUnpublishedChanges={data.page.has_unpublished_changes}
                 isSaving={isSaving}
                 isManualSaving={isManualSaving}
                 isAutoSaving={isAutoSaving}
@@ -350,6 +353,8 @@ export function PageBuilder({
                 onSubmitForReview={onSubmitForReview ?? (() => {})}
                 onApprove={onApprove ?? (() => {})}
                 onReject={onReject ?? (() => {})}
+                onPublish={onPublish ?? (() => {})}
+                isPublishing={isPublishing}
                 viewMode={viewMode}
                 onViewModeChange={setViewMode}
                 editorMode={editorMode}

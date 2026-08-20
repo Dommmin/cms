@@ -17,6 +17,7 @@ import {
     Save,
     SlidersHorizontal,
     Sparkles,
+    UploadCloud,
 } from 'lucide-react';
 import { useState } from 'react';
 import * as PageController from '@/actions/App/Http/Controllers/Admin/Cms/PageController';
@@ -34,6 +35,7 @@ export function BuilderToolbar({
     pageId,
     pageTitle,
     isPublished,
+    hasUnpublishedChanges,
     isSaving,
     isManualSaving,
     isAutoSaving,
@@ -55,6 +57,8 @@ export function BuilderToolbar({
     onSubmitForReview,
     onApprove,
     onReject,
+    onPublish,
+    isPublishing,
     viewMode = 'cards',
     onViewModeChange,
     editorMode = 'advanced',
@@ -79,16 +83,31 @@ export function BuilderToolbar({
                         </h1>
                         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                             {__('builder.page_builder', 'Page Builder')}
-                            {isPublished && (
+                            {isPublished && !hasUnpublishedChanges && (
                                 <span
-                                    className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                    className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
                                     title={__(
-                                        'builder.live_page_warning',
-                                        'This page is published — your changes go live automatically a few seconds after you stop typing.',
+                                        'builder.live_page_hint',
+                                        'This page is live. Autosaved changes stay a draft until you publish them.',
                                     )}
                                 >
                                     <Radio className="h-3 w-3" />
                                     {__('builder.live_page_badge', 'Live')}
+                                </span>
+                            )}
+                            {isPublished && hasUnpublishedChanges && (
+                                <span
+                                    className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                    title={__(
+                                        'builder.unpublished_changes_hint',
+                                        'This page has draft changes that are not live yet. Publish to make them visible to visitors.',
+                                    )}
+                                >
+                                    <Radio className="h-3 w-3" />
+                                    {__(
+                                        'builder.unpublished_changes_badge',
+                                        'Unpublished changes',
+                                    )}
                                 </span>
                             )}
                         </p>
@@ -228,6 +247,25 @@ export function BuilderToolbar({
                             ? __('builder.saving', 'Saving...')
                             : __('builder.save', 'Save')}
                     </Button>
+
+                    {(!isPublished || hasUnpublishedChanges) && (
+                        <Button
+                            onClick={onPublish}
+                            disabled={isPublishing}
+                            variant="default"
+                            size="sm"
+                            className="bg-emerald-600 hover:bg-emerald-700"
+                            title={__(
+                                'builder.publish_hint',
+                                'Push the current draft live.',
+                            )}
+                        >
+                            <UploadCloud className="mr-2 h-4 w-4" />
+                            {isPublishing
+                                ? __('builder.publishing', 'Publishing...')
+                                : __('builder.publish', 'Publish changes')}
+                        </Button>
+                    )}
                 </div>
             </div>
 

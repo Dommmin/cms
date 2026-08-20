@@ -50,6 +50,11 @@ export default function BuilderPage({
     const [approvalStatus, setApprovalStatus] = useState<ApprovalStatus>(
         (page.approval_status as ApprovalStatus) ?? 'draft',
     );
+    const [isPublished, setIsPublished] = useState(page.is_published ?? false);
+    const [hasUnpublishedChanges, setHasUnpublishedChanges] = useState(
+        page.has_unpublished_changes ?? false,
+    );
+    const [isPublishing, setIsPublishing] = useState(false);
     const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
     const [pendingNavigation, setPendingNavigation] =
         useState<PendingNavigation | null>(null);
@@ -225,6 +230,9 @@ export default function BuilderPage({
                 if (data.version !== undefined) {
                     setPageVersion(data.version);
                 }
+                if (isPublished) {
+                    setHasUnpublishedChanges(true);
+                }
                 void refreshPreviewUrl({ silent: true });
             })
             .catch((err) => {
@@ -246,7 +254,7 @@ export default function BuilderPage({
                     setIsAutoSaving(false);
                 }
             });
-    }, [page.id, refreshPreviewUrl, __]);
+    }, [page.id, refreshPreviewUrl, __, isPublished]);
 
     // Auto-save: debounce 5s + maxWait 60s
     useEffect(() => {
@@ -360,6 +368,9 @@ export default function BuilderPage({
                     setHasUnsavedChanges(false);
                     setLastSavedAt(new Date());
                     setPageVersion((v) => v + 1);
+                    if (isPublished) {
+                        setHasUnpublishedChanges(true);
+                    }
                     void refreshPreviewUrl({ silent: true });
                 },
                 onError: (errors) => {
@@ -428,6 +439,36 @@ export default function BuilderPage({
                             'Failed to save schedule.',
                         ),
                     );
+                },
+            },
+        );
+    };
+
+    const handlePublish = () => {
+        setIsPublishing(true);
+        router.post(
+            PageController.publish.url(page.id),
+            {},
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setIsPublished(true);
+                    setHasUnpublishedChanges(false);
+                    toast.success(
+                        __('builder.page_published', 'Page published'),
+                    );
+                    void refreshPreviewUrl({ silent: true });
+                },
+                onError: () => {
+                    toast.error(
+                        __(
+                            'builder.publish_failed',
+                            'Failed to publish page. Please try again.',
+                        ),
+                    );
+                },
+                onFinish: () => {
+                    setIsPublishing(false);
                 },
             },
         );
@@ -552,7 +593,8 @@ export default function BuilderPage({
         page: {
             ...page,
             title: resolveLocalizedText(page.title),
-            is_published: page.is_published ?? false,
+            is_published: isPublished,
+            has_unpublished_changes: hasUnpublishedChanges,
         },
         sections: localSections,
         available_sections,
@@ -587,6 +629,8 @@ export default function BuilderPage({
                     onSubmitForReview={handleSubmitForReview}
                     onApprove={handleApprove}
                     onReject={handleReject}
+                    onPublish={handlePublish}
+                    isPublishing={isPublishing}
                 />
             </div>
 
