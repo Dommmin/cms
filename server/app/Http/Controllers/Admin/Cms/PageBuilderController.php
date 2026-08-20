@@ -16,6 +16,7 @@ use App\Models\Page;
 use App\Models\PageBlock;
 use App\Models\PageSection;
 use App\Services\PageBuilder\PageBuilderSnapshotValidator;
+use App\Services\PageBuilder\PageDraftPublisher;
 use App\Services\PageBuilderRulesService;
 use App\Services\PageBuilderSyncService;
 use App\Services\PagePreviewService;
@@ -38,6 +39,7 @@ class PageBuilderController extends Controller
         private readonly PageBuilderSnapshotValidator $snapshotValidator,
         private readonly PageVersionService $pageVersionService,
         private readonly PageBuilderRulesService $rulesService,
+        private readonly PageDraftPublisher $draftPublisher,
     ) {}
 
     public function show(Request $request, int $page)
@@ -85,6 +87,8 @@ class PageBuilderController extends Controller
                 'title' => $pageModel->title,
                 'slug' => $pageModel->slug,
                 'version' => $pageModel->version ?? 0,
+                'is_published' => $pageModel->is_published,
+                'has_unpublished_changes' => $pageModel->has_unpublished_changes,
                 'approval_status' => $pageModel->approval_status ?? 'draft',
                 'review_note' => $pageModel->review_note,
                 'scheduled_publish_at' => $pageModel->scheduled_publish_at?->toIso8601String(),
@@ -372,7 +376,12 @@ class PageBuilderController extends Controller
 
             $page->forceFill(['builder_snapshot' => $snapshot])->save();
             $this->rulesService->enforce($page);
-            $this->syncService->sync($page, $snapshot);
+
+            if ($this->draftPublisher->shouldSyncImmediately($page)) {
+                $this->syncService->sync($page, $snapshot);
+            } else {
+                $page->forceFill(['has_unpublished_changes' => true])->save();
+            }
 
             $page->forceFill(['version' => (int) $page->version + 1])->save();
             $page->refresh();

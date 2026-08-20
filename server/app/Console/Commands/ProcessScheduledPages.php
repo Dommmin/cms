@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Models\Page;
+use App\Services\PageBuilder\PageDraftPublisher;
 use App\Services\PagePublicationWebhookService;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -14,24 +15,25 @@ use Illuminate\Console\Command;
 #[Signature('cms:process-scheduled-pages')]
 class ProcessScheduledPages extends Command
 {
-    public function handle(PagePublicationWebhookService $publicationWebhookService): void
-    {
-        $this->publishScheduled($publicationWebhookService);
+    public function handle(
+        PagePublicationWebhookService $publicationWebhookService,
+        PageDraftPublisher $draftPublisher,
+    ): void {
+        $this->publishScheduled($publicationWebhookService, $draftPublisher);
         $this->unpublishScheduled($publicationWebhookService);
     }
 
-    private function publishScheduled(PagePublicationWebhookService $publicationWebhookService): void
-    {
+    private function publishScheduled(
+        PagePublicationWebhookService $publicationWebhookService,
+        PageDraftPublisher $draftPublisher,
+    ): void {
         Page::query()
             ->where('is_published', false)
             ->whereNotNull('scheduled_publish_at')
             ->where('scheduled_publish_at', '<=', now())
-            ->each(function (Page $page) use ($publicationWebhookService): void {
-                $page->update([
-                    'is_published' => true,
-                    'published_at' => now(),
-                    'scheduled_publish_at' => null,
-                ]);
+            ->each(function (Page $page) use ($publicationWebhookService, $draftPublisher): void {
+                $draftPublisher->publish($page);
+                $page->forceFill(['scheduled_publish_at' => null])->save();
                 $publicationWebhookService->dispatchPublished($page->refresh(), 'scheduled');
 
                 $this->info(sprintf('Published page: [%d] %s', $page->id, $page->title));

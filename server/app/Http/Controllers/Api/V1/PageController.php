@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\ApiController;
 use App\Http\Resources\Api\V1\PageResource;
 use App\Models\Page;
 use App\Models\PagePreviewToken;
+use App\Services\PageBuilder\PageDraftHydrator;
 use App\Services\PageBuilder\PageRenderContext;
 use App\Services\PageBuilder\PageRenderContextResolver;
 use App\Services\PagePreviewService;
@@ -46,13 +47,19 @@ class PageController extends ApiController
             );
             if ($previewToken instanceof PagePreviewToken) {
                 $page = Page::query()->findOrFail($previewToken->page_id);
-                $page->load([
-                    'metafields',
-                    'theme',
-                    'sections' => fn ($q) => $q->where('is_active', true)->orderBy('position'),
-                    'sections.blocks' => fn ($q) => $q->where('is_active', true)->orderBy('position'),
-                    'sections.blocks.relations',
-                ]);
+                $page->load(['metafields', 'theme']);
+
+                if ($page->builder_snapshot !== null) {
+                    // Preview renders the draft (builder_snapshot), not the live tables —
+                    // that's the whole point of a preview once autosave stops syncing them.
+                    resolve(PageDraftHydrator::class)->hydrate($page);
+                } else {
+                    $page->load([
+                        'sections' => fn ($q) => $q->where('is_active', true)->orderBy('position'),
+                        'sections.blocks' => fn ($q) => $q->where('is_active', true)->orderBy('position'),
+                        'sections.blocks.relations',
+                    ]);
+                }
 
                 $this->bindPageRenderContext($page, $segments);
 

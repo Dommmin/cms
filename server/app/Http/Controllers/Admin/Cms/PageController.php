@@ -13,9 +13,9 @@ use App\Queries\Admin\PageIndexQuery;
 use App\Services\CloneSiteService;
 use App\Services\LegalDocumentVersionService;
 use App\Services\MetafieldVisibilityService;
+use App\Services\PageBuilder\PageDraftPublisher;
 use App\Services\PagePublicationWebhookService;
 use App\Services\PageSlugService;
-use App\Services\PageVersionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +26,7 @@ class PageController extends Controller
 {
     public function __construct(
         private readonly PageSlugService $slugService,
-        private readonly PageVersionService $versionService,
+        private readonly PageDraftPublisher $draftPublisher,
         private readonly PagePublicationWebhookService $publicationWebhookService,
         private readonly LegalDocumentVersionService $legalDocumentVersionService,
         private readonly MetafieldVisibilityService $metafieldVisibilityService,
@@ -161,8 +161,7 @@ class PageController extends Controller
 
     public function publish(Page $page): RedirectResponse
     {
-        $version = $this->versionService->saveDraft($page, Auth::id(), 'Publish');
-        $this->versionService->publishVersion($page, $version);
+        $this->draftPublisher->publish($page, Auth::id());
         $this->legalDocumentVersionService->syncPublishedPage($page->refresh());
         $this->publicationWebhookService->dispatchPublished($page->refresh(), 'manual');
 
