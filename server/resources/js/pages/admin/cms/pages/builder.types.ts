@@ -13,6 +13,7 @@ export type BuilderPageProps = {
         slug: string;
         version?: number;
         is_published?: boolean;
+        has_unpublished_changes?: boolean;
         scheduled_publish_at?: string | null;
         scheduled_unpublish_at?: string | null;
         approval_status?: ApprovalStatus;

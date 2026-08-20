@@ -32,4 +32,6 @@ export type PageBuilderProps = {
     onSubmitForReview?: () => void;
     onApprove?: () => void;
     onReject?: (note: string) => void;
+    onPublish?: () => void;
+    isPublishing?: boolean;
 };

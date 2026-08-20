@@ -6,6 +6,7 @@ export type BuilderToolbarProps = {
     pageId: number;
     pageTitle: string;
     isPublished: boolean;
+    hasUnpublishedChanges: boolean;
     isSaving: boolean;
     isManualSaving: boolean;
     isAutoSaving: boolean;
@@ -36,6 +37,8 @@ export type BuilderToolbarProps = {
     onSubmitForReview: () => void;
     onApprove: () => void;
     onReject: (note: string) => void;
+    onPublish: () => void;
+    isPublishing: boolean;
     viewMode?: 'cards' | 'canvas';
     onViewModeChange?: (mode: 'cards' | 'canvas') => void;
     editorMode?: EditorMode;

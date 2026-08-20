@@ -41,6 +41,7 @@ export type PageData = {
     title: string;
     slug: string;
     is_published: boolean;
+    has_unpublished_changes: boolean;
 };
 
 export type AvailableSection = {
