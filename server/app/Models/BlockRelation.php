@@ -57,7 +57,6 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class BlockRelation extends Model
 {
     use HasFactory;
-    use HasFactory;
 
     public function block(): BelongsTo
     {
