@@ -51,11 +51,6 @@ class UpdatePageRequest extends FormRequest
                 Rule::in($modules),
             ],
             'module_config' => ['nullable', 'array'],
-            'module_config.content_id' => [
-                Rule::requiredIf(fn (): bool => $this->input('page_type') === PageTypeEnum::Module->value && $this->input('module_name') === 'content'),
-                'integer',
-                'exists:content_entries,id',
-            ],
             'module_config.category' => ['nullable', 'string', 'max:255'],
             'seo_title' => ['nullable', 'string', 'max:255'],
             'seo_description' => ['nullable', 'string', 'max:500'],

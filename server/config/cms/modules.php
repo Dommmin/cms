@@ -10,11 +10,9 @@ return [
      */
     'content' => [
         'label' => 'Content (Rich Text)',
-        'description' => 'Statyczna treść oparta o wpis ContentEntry (rich text).',
+        'description' => 'Statyczna treść — edytowana bezpośrednio w polu treści strony (rich text).',
         'frontend_renderer' => 'content',
-        'module_config_schema' => [
-            'content_id' => ['required', 'integer', 'exists:content_entries,id'],
-        ],
+        'module_config_schema' => [],
     ],
     'faq' => [
         'label' => 'FAQ (Frequently Asked Questions)',
