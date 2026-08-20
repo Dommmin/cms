@@ -77,6 +77,12 @@
                         "success",
                         "error"
                     ],
+                    "enumLabels": [
+                        "Info",
+                        "Warning",
+                        "Success",
+                        "Error"
+                    ],
                     "default": "info"
                 },
                 "dismissable": {
@@ -108,6 +114,10 @@
                         "all",
                         "manual"
                     ],
+                    "enumLabels": [
+                        "All items",
+                        "Manual selection"
+                    ],
                     "default": "all"
                 },
                 "speed": {
@@ -117,6 +127,11 @@
                         "slow",
                         "normal",
                         "fast"
+                    ],
+                    "enumLabels": [
+                        "Slow",
+                        "Normal",
+                        "Fast"
                     ],
                     "default": "normal"
                 },
@@ -164,6 +179,11 @@
                         "center",
                         "right"
                     ],
+                    "enumLabels": [
+                        "Left",
+                        "Center",
+                        "Right"
+                    ],
                     "default": "center"
                 },
                 "style": {
@@ -175,6 +195,13 @@
                         "dark",
                         "brand",
                         "image"
+                    ],
+                    "enumLabels": [
+                        "Plain",
+                        "Gradient",
+                        "Dark",
+                        "Brand color",
+                        "Image"
                     ],
                     "default": "gradient",
                     "advanced": true
@@ -240,6 +267,11 @@
                         "circle",
                         "wide"
                     ],
+                    "enumLabels": [
+                        "Square",
+                        "Circle",
+                        "Wide"
+                    ],
                     "default": "square",
                     "advanced": true
                 }
@@ -296,6 +328,11 @@
                         "light",
                         "dark",
                         "brand"
+                    ],
+                    "enumLabels": [
+                        "Light",
+                        "Dark",
+                        "Brand color"
                     ],
                     "default": "dark",
                     "advanced": true
@@ -354,6 +391,11 @@
                         "latest",
                         "category"
                     ],
+                    "enumLabels": [
+                        "Manual selection",
+                        "Latest posts",
+                        "By category"
+                    ],
                     "default": "latest"
                 },
                 "max_items": {
@@ -379,6 +421,11 @@
                         "grid",
                         "list",
                         "carousel"
+                    ],
+                    "enumLabels": [
+                        "Grid",
+                        "List",
+                        "Carousel"
                     ],
                     "default": "grid",
                     "advanced": true
@@ -455,6 +502,11 @@
                         "grid",
                         "carousel",
                         "list"
+                    ],
+                    "enumLabels": [
+                        "Grid",
+                        "Carousel",
+                        "List"
                     ],
                     "default": "grid",
                     "advanced": true
@@ -564,6 +616,12 @@
                         "outline",
                         "ghost"
                     ],
+                    "enumLabels": [
+                        "Primary",
+                        "Secondary",
+                        "Outline",
+                        "Ghost"
+                    ],
                     "default": "primary",
                     "advanced": true
                 },
@@ -587,6 +645,12 @@
                         "outline",
                         "ghost"
                     ],
+                    "enumLabels": [
+                        "Primary",
+                        "Secondary",
+                        "Outline",
+                        "Ghost"
+                    ],
                     "default": "outline",
                     "advanced": true
                 },
@@ -597,6 +661,11 @@
                         "left",
                         "center",
                         "right"
+                    ],
+                    "enumLabels": [
+                        "Left",
+                        "Center",
+                        "Right"
                     ],
                     "default": "center",
                     "advanced": true
@@ -653,6 +722,11 @@
                         "centered",
                         "compact"
                     ],
+                    "enumLabels": [
+                        "Horizontal",
+                        "Centered",
+                        "Compact"
+                    ],
                     "default": "horizontal",
                     "advanced": true
                 },
@@ -706,6 +780,11 @@
                         "grid",
                         "masonry",
                         "carousel"
+                    ],
+                    "enumLabels": [
+                        "Grid",
+                        "Masonry",
+                        "Carousel"
                     ],
                     "default": "grid"
                 },
@@ -1034,6 +1113,12 @@
                         "wide",
                         "full"
                     ],
+                    "enumLabels": [
+                        "Narrow",
+                        "Medium",
+                        "Wide",
+                        "Full width"
+                    ],
                     "default": "medium",
                     "advanced": true
                 }
@@ -1066,6 +1151,12 @@
                         "card",
                         "bordered",
                         "icon"
+                    ],
+                    "enumLabels": [
+                        "Plain",
+                        "Card",
+                        "Bordered",
+                        "Icon"
                     ],
                     "default": "plain",
                     "advanced": true
@@ -1140,6 +1231,11 @@
                         "horizontal",
                         "vertical",
                         "numbered"
+                    ],
+                    "enumLabels": [
+                        "Horizontal",
+                        "Vertical",
+                        "Numbered"
                     ],
                     "default": "horizontal"
                 },
@@ -1289,6 +1385,11 @@
                         "carousel",
                         "single"
                     ],
+                    "enumLabels": [
+                        "Grid",
+                        "Carousel",
+                        "Single"
+                    ],
                     "default": "grid",
                     "advanced": true
                 },
@@ -1377,6 +1478,11 @@
                         "middle",
                         "bottom"
                     ],
+                    "enumLabels": [
+                        "Top",
+                        "Middle",
+                        "Bottom"
+                    ],
                     "default": "top",
                     "advanced": true
                 }
@@ -1413,6 +1519,11 @@
                         "left",
                         "center",
                         "right"
+                    ],
+                    "enumLabels": [
+                        "Left",
+                        "Center",
+                        "Right"
                     ],
                     "default": "left"
                 },
@@ -1463,6 +1574,11 @@
                         "row",
                         "card",
                         "minimal"
+                    ],
+                    "enumLabels": [
+                        "Row",
+                        "Card",
+                        "Minimal"
                     ],
                     "default": "row",
                     "advanced": true
@@ -1524,6 +1640,13 @@
                         "70-30",
                         "30-70"
                     ],
+                    "enumLabels": [
+                        "50 \/ 50",
+                        "60 \/ 40",
+                        "40 \/ 60",
+                        "70 \/ 30",
+                        "30 \/ 70"
+                    ],
                     "default": "50-50",
                     "advanced": true
                 },
@@ -1534,6 +1657,11 @@
                         "top",
                         "middle",
                         "bottom"
+                    ],
+                    "enumLabels": [
+                        "Top",
+                        "Middle",
+                        "Bottom"
                     ],
                     "default": "top",
                     "advanced": true
@@ -1597,6 +1725,12 @@
                         "4:3",
                         "1:1",
                         "9:16"
+                    ],
+                    "enumLabels": [
+                        "16:9 (widescreen)",
+                        "4:3 (standard)",
+                        "1:1 (square)",
+                        "9:16 (vertical)"
                     ],
                     "default": "16:9",
                     "advanced": true

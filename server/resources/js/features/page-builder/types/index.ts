@@ -65,6 +65,7 @@ export type StringSchemaProperty = SchemaPropertyBase & {
     type: 'string';
     format?: 'richtext' | 'textarea' | 'url' | 'color' | 'code';
     enum?: string[];
+    enumLabels?: string[];
     maxLength?: number;
     editor_mode?: 'simple' | 'standard' | 'full';
 };
