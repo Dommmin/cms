@@ -602,3 +602,71 @@ autozapisu, nie kosmetyka, i dotyka `PageBuilderController::persistBuilderSnapsh
 `make check` (Pint, Rector, Larastan, `tsc`, ESLint --max-warnings=0, Prettier, blocks-contract,
 Pest równolegle) — zielone. `php artisan test --compact` — 888 passed / 3 skipped, bez zmian względem stanu
 wyjściowego poza wspomnianymi dwoma pre-existing failures. `php artisan migrate:fresh` — zielone.
+
+---
+
+## Log wdrożenia (Faza 4 — Separacja draft/live, 2026-08-20)
+
+Zadanie 1 z Grupy C (P0) wdrożone na `master`, w 5 partiach (1A–1E), z planowaniem w trybie plan mode
+przed startem. `make check` i pełny `php artisan test --compact` zielone po każdej partii (903 testy
+na koniec, +15 względem stanu przed tą sesją).
+
+### Zasada
+`pages.builder_snapshot` = draft, `page_sections`/`page_blocks` = live. Autozapis i ręczny „Zapisz"
+zapisują wyłącznie draft dla stron opublikowanych (`has_unpublished_changes = true`); dla stron
+nieopublikowanych `sync()` nadal działa na bieżąco (nic do ochrony). Publikacja (przycisk „Opublikuj
+zmiany" w toolbarze lub istniejący endpoint `admin.cms.pages.publish`) jest jedynym miejscem, które
+przenosi draft na żywo.
+
+### Zrobione
+
+- **`PageDraftPublisher`** (`app/Services/PageBuilder/PageDraftPublisher.php`) — `shouldSyncImmediately()`
+  (polityka: `! $page->is_published`) i `publish()` (sync ID-zachowujący z `builder_snapshot`, tworzy
+  `PageVersion` źródła `publish`, ustawia `is_published`/`published_at`/`published_version_id`/
+  `has_unpublished_changes = false`). Zastąpił destrukcyjną ścieżkę `saveDraft()+publishVersion()`
+  w `PageController::publish()`, która przy KAŻDEJ publikacji kasowała i odtwarzała wszystkie
+  `page_sections`/`page_blocks` z nowymi ID.
+- **`PageDraftHydrator`** (`app/Services/PageBuilder/PageDraftHydrator.php`) — buduje niezapisane modele
+  `PageSection`/`PageBlock`/`BlockRelation` z `builder_snapshot` i wpina je przez `setRelation()`, żeby
+  `PageResource` mógł je wyrenderować bez żadnej świadomości draftu. Użyty w gałęzi `preview_token`
+  `Api\V1\PageController::show()`; fallback na tabele live dla stron bez snapshotu (migracja backfillu,
+  patrz niżej).
+- **`persistBuilderSnapshot()`** (`PageBuilderController`), `PageBuilderAiComposerService::compose()` —
+  `sync()` warunkowy na `shouldSyncImmediately()`; w przeciwnym razie ustawiają
+  `has_unpublished_changes = true`.
+- **`ProcessScheduledPages`** — zaplanowana publikacja idzie teraz przez `PageDraftPublisher::publish()`
+  (wcześniej: samo `is_published = true` bez synchronizacji draftu).
+- **`StarterKitService`** — naprawiony bug: tworzył strony z `is_published => true` bez nigdy wołanego
+  `sync()`, więc renderowały się puste na froncie. Teraz tworzy stronę jako `is_published => false`
+  i publikuje przez `PageDraftPublisher`.
+- **`PageVersionService::createVersion()`** — dla stron blocks-type z `builder_snapshot` zapisuje w
+  wersji treść draftu, nie tabel live (które dla opublikowanej strony mogą być nieaktualne).
+  `restoreVersion()` dodatkowo nadpisuje `builder_snapshot` przywróconą treścią, żeby kolejny autozapis
+  nie wyglądał na cofnięcie restore'a.
+- **Migracje**: `add_has_unpublished_changes_to_pages_table` (nowa kolumna) i
+  `backfill_builder_snapshot_from_live_tables` (idempotentny, buduje `builder_snapshot` z istniejących
+  `page_sections`/`page_blocks`/`block_relations` dla każdej strony blocks-type, która go jeszcze nie ma —
+  gwarantuje, że żadna istniejąca opublikowana strona nie renderuje się pusto w podglądzie).
+- **UI buildera**: `PageBuilderController::show()` przekazuje teraz `is_published`/`has_unpublished_changes`
+  (wcześniej `is_published` w ogóle nie docierało do frontu, więc odznaka „Live” z Fazy 3 nigdy się nie
+  pokazywała). `BuilderToolbar` — odznaka **Live** (zielona, opublikowana + brak zmian) vs
+  **Niepublikowane zmiany** (bursztynowa) + przycisk **„Opublikuj zmiany”** (`onPublish` →
+  `POST admin.cms.pages.publish`), widoczny gdy strona nieopublikowana lub ma niepublikowane zmiany.
+  Stary tekst ostrzegawczy „zmiany trafiają na żywo” zastąpiony poprawnym opisem.
+- Testy: `PageDraftLiveRenderTest` (baseline sprzed zmian — render publiczny zawsze z tabel live),
+  `PageDraftPublisherTest`, `PageVersionServiceTest`, `PageBuilderDraftLiveTest` (gating autozapisu/
+  zapisu/publikacji na poziomie endpointów + propsy Inertia), `PagePreviewDraftTest` (podgląd = draft,
+  render publiczny = live, fallback bez snapshotu), `StarterKitServiceTest`, plus rozszerzony
+  `builder-toolbar.test.tsx` (3 stany odznaki/przycisku).
+
+### Celowo pominięte w tej partii
+
+- **Usunięcie canvasu** (Zadanie 2) — zaplanowane jako kolejny krok tej samej sesji; wymaga najpierw
+  klik-do-zaznaczenia w iframe i endpointu podglądu bez zapisu (patrz plan w sekcji wyżej).
+- **N+1 w `resolveAutoSourceFeaturedProducts`** (Grupa C, P1) — nadal nieporuszone, niezwiązane z tym
+  zadaniem.
+
+### Zweryfikowane po każdej partii
+`make check` zielone po partiach 1A–1D (partia 1E to tylko dokumentacja). Pełny
+`php artisan test --compact` — 903 passed / 3 skipped po ostatniej partii kodu, bez regresji względem
+stanu z Fazy 3.

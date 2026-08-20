@@ -363,7 +363,9 @@ Syncs a page builder snapshot (sections and blocks array) to the database.
 sync(Page $page, array $snapshot): void
 ```
 
-Diffs the incoming snapshot against existing sections, blocks, and block relations. Existing records are updated by their DB `id`, new records are created, and records omitted from the snapshot are deleted. This preserves stable DB IDs across normal saves, autosaves, reorders, and moves between sections.
+Diffs the incoming snapshot against existing sections, blocks, and block relations. Existing records are updated by their DB `id`, new records are created, and records omitted from the snapshot are deleted. This preserves stable DB IDs across normal saves, autosaves, reorders, moves between sections, and publishes.
+
+`page_sections`/`page_blocks` are the **live** tables the public storefront renders; `pages.builder_snapshot` is the **draft** the builder edits. `PageBuilderController::persistBuilderSnapshot()` (used by manual save, autosave, and import) only calls `sync()` when `App\Services\PageBuilder\PageDraftPublisher::shouldSyncImmediately($page)` is true — i.e. the page isn't published yet. For a published page, saves only update `builder_snapshot` and set `pages.has_unpublished_changes = true`; the live tables stay untouched until `PageDraftPublisher::publish()` runs (from `PageController::publish()`, `ProcessScheduledPages`, or `StarterKitService`), which calls `sync()` with the draft snapshot and clears the flag. Preview (`?preview_token=`) reads the draft directly via `App\Services\PageBuilder\PageDraftHydrator` rather than the live tables — see `docs/page-builder-review.md` for the full rationale.
 
 Snapshots must be validated before calling `sync()`. Manual saves, autosaves, imports,
 reusable blocks, and section templates use the shared Page Builder validators:
@@ -392,10 +394,14 @@ createVersion(Page $page, ?int $userId, ?string $changeNote, bool $isAutosave = 
 restorePage(Page $page, PageVersion $version): void
 ```
 
-Builder saves create versions with `source` set to `manual`, `autosave`, or `import`.
-Autosave versions also set `is_autosave = true`.
+Builder saves create versions with `source` set to `manual`, `autosave`, `import`, `ai`, or
+`publish`. Autosave versions also set `is_autosave = true`.
 
-Snapshots include page attributes, all sections, and all blocks.
+Snapshots include page attributes, all sections, and all blocks. For a blocks-type page with
+a `builder_snapshot`, the sections/blocks recorded are read from that draft, not from the live
+tables — the two only match right after a publish (see `PageBuilderSyncService` above).
+`restoreVersion()` also overwrites `builder_snapshot` with the restored live content, so the
+next autosave doesn't look like it's undoing the restore.
 
 ### ModuleRegistryService
 
@@ -1578,7 +1584,7 @@ Pages use a separate, richer versioning system because they contain nested secti
 
 The `PageVersionService::createVersion()` snapshots the entire page tree (page attributes + all sections + all blocks) into the `page_versions` table.
 
-Restore: `PageVersionService::restorePage(Page, PageVersion)` — clears the current structure and replays the snapshot through `PageBuilderSyncService::sync()`.
+Restore: `PageVersionService::restoreVersion(Page, PageVersion)` — clears the current live structure and replays the snapshot through `PageBuilderSyncService::sync()`, then overwrites `builder_snapshot` with the restored content so the draft matches what's now live.
 
 ---
 
@@ -1599,8 +1605,8 @@ Page (page_type = 'blocks')
 2. On save, the full structure is serialised to a JSON snapshot and submitted to the `PageBuilderController`.
 3. `UpdatePageBuilderRequest` passes the snapshot through `PageBuilderSnapshotValidator`; import, reusable block and section template saves use the same validation services.
 4. The controller opens a transaction, locks the page row with `lockForUpdate()`, and checks `expected_version` inside that lock.
-5. `PageBuilderSyncService::sync(Page, array $snapshot)` upserts existing sections, blocks, and relations by ID, creates new items, and deletes items omitted from the sanitized snapshot.
-6. The page `version` is incremented only after `sync()` succeeds, and `PageVersionService` records a version snapshot with builder source metadata.
+5. The sanitized snapshot is always written to `pages.builder_snapshot` (the draft). `PageBuilderSyncService::sync(Page, array $snapshot)` — which upserts existing sections, blocks, and relations by ID, creates new items, and deletes items omitted from the snapshot — only runs against the live tables if the page isn't published yet (`PageDraftPublisher::shouldSyncImmediately()`); otherwise `has_unpublished_changes` is set and the live tables are left alone until an explicit publish.
+6. The page `version` is incremented after that step, and `PageVersionService` records a version snapshot with builder source metadata (built from the draft for blocks-type pages).
 
 ### Undo/Redo
 
