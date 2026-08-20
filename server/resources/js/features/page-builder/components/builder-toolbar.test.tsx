@@ -28,6 +28,7 @@ const baseProps: React.ComponentProps<typeof BuilderToolbar> = {
     pageId: 1,
     pageTitle: 'Landing page',
     isPublished: false,
+    hasUnpublishedChanges: false,
     isSaving: false,
     isManualSaving: false,
     isAutoSaving: false,
@@ -50,6 +51,8 @@ const baseProps: React.ComponentProps<typeof BuilderToolbar> = {
     onSubmitForReview: vi.fn(),
     onApprove: vi.fn(),
     onReject: vi.fn(),
+    onPublish: vi.fn(),
+    isPublishing: false,
     viewMode: 'cards',
     editorMode: 'advanced',
 };
@@ -71,5 +74,49 @@ describe('BuilderToolbar editor mode control', () => {
 
         expect(onEditorModeChange).toHaveBeenNthCalledWith(1, 'simple');
         expect(onEditorModeChange).toHaveBeenNthCalledWith(2, 'advanced');
+    });
+});
+
+describe('BuilderToolbar publish state', () => {
+    it('shows a Publish button and no Live badge for an unpublished page', () => {
+        render(<BuilderToolbar {...baseProps} isPublished={false} />);
+
+        expect(
+            screen.getByRole('button', { name: /publish changes/i }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/^live$/i)).not.toBeInTheDocument();
+        expect(
+            screen.queryByText(/unpublished changes/i),
+        ).not.toBeInTheDocument();
+    });
+
+    it('shows a Live badge and no Publish button for a published page with no draft changes', () => {
+        render(
+            <BuilderToolbar
+                {...baseProps}
+                isPublished={true}
+                hasUnpublishedChanges={false}
+            />,
+        );
+
+        expect(screen.getByText(/^live$/i)).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: /publish changes/i }),
+        ).not.toBeInTheDocument();
+    });
+
+    it('shows an Unpublished changes badge and a Publish button for a published page with draft changes', () => {
+        render(
+            <BuilderToolbar
+                {...baseProps}
+                isPublished={true}
+                hasUnpublishedChanges={true}
+            />,
+        );
+
+        expect(screen.getByText(/unpublished changes/i)).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: /publish changes/i }),
+        ).toBeInTheDocument();
     });
 });
