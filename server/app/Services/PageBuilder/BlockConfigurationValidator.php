@@ -32,27 +32,27 @@ class BlockConfigurationValidator
         $encoded = json_encode($configuration);
         if ($encoded === false || mb_strlen($encoded) > self::MAX_CONFIG_BYTES) {
             throw ValidationException::withMessages([
-                $attribute => 'The '.$attribute.' must not exceed 64KB.',
+                $attribute => $this->t('page_builder.validation.max_bytes'),
             ]);
         }
 
         $blockConfig = config('blocks.block_types.'.$blockType);
         if (! is_array($blockConfig)) {
             throw ValidationException::withMessages([
-                $attribute => 'The selected block type is invalid.',
+                $attribute => $this->t('page_builder.validation.invalid_block_type'),
             ]);
         }
 
         if ($blockType === 'custom_html') {
             if (! config('blocks.custom_html_enabled', true)) {
                 throw ValidationException::withMessages([
-                    $attribute => 'Custom HTML blocks are disabled.',
+                    $attribute => $this->t('page_builder.validation.custom_html_disabled'),
                 ]);
             }
 
             if (! $user?->can('cms.custom_html.manage')) {
                 throw ValidationException::withMessages([
-                    $attribute => 'You are not allowed to manage custom HTML blocks.',
+                    $attribute => $this->t('page_builder.validation.custom_html_forbidden'),
                 ]);
             }
         }
@@ -83,7 +83,7 @@ class BlockConfigurationValidator
 
         foreach ($value as $key => $fieldValue) {
             if (! array_key_exists($key, $properties)) {
-                $errors[$attribute.'.'.$key][] = 'The '.$attribute.'.'.$key.' field is not allowed for this block type.';
+                $errors[$attribute.'.'.$key][] = $this->t('page_builder.validation.field_not_allowed', ['field' => $key]);
 
                 continue;
             }
@@ -97,11 +97,30 @@ class BlockConfigurationValidator
 
         foreach ($properties as $key => $property) {
             if (is_array($property) && ($property['required'] ?? false) === true && ! array_key_exists($key, $value)) {
-                $errors[$attribute.'.'.$key][] = 'The '.$attribute.'.'.$key.' field is required.';
+                $errors[$attribute.'.'.$key][] = $this->t('page_builder.validation.field_required', ['field' => $this->label($key, $property)]);
             }
         }
 
         return $value;
+    }
+
+    /**
+     * Human-readable field name for error messages, preferring the schema's
+     * own `label` over the raw config key.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    private function label(string $key, array $schema): string
+    {
+        return $schema['label'] ?? $key;
+    }
+
+    /**
+     * @param  array<string, mixed>  $replace
+     */
+    private function t(string $key, array $replace = []): string
+    {
+        return (string) __($key, $replace);
     }
 
     /**
@@ -120,7 +139,7 @@ class BlockConfigurationValidator
             'string' => $this->validateString($value, $schema, $attribute, $errors),
             'integer' => $this->validateInteger($value, $schema, $attribute, $errors),
             'number' => $this->validateNumber($value, $schema, $attribute, $errors),
-            'boolean' => $this->validateBoolean($value, $attribute, $errors),
+            'boolean' => $this->validateBoolean($value, $schema, $attribute, $errors),
             'array' => $value = $this->validateArray($value, $schema, $attribute, $errors, $blockType),
             'object' => $value = $this->validateObjectValue($value, $schema, $attribute, $errors, $blockType),
             default => null,
@@ -147,31 +166,33 @@ class BlockConfigurationValidator
      */
     private function validateString(mixed $value, array $schema, string $attribute, array &$errors): void
     {
+        $field = $schema['label'] ?? $attribute;
+
         if (! is_string($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be a string.';
+            $errors[$attribute][] = $this->t('page_builder.validation.must_be_string', ['field' => $field]);
 
             return;
         }
 
         if (isset($schema['maxLength']) && mb_strlen($value) > (int) $schema['maxLength']) {
-            $errors[$attribute][] = 'The '.$attribute.' field must not be greater than '.$schema['maxLength'].' characters.';
+            $errors[$attribute][] = $this->t('page_builder.validation.max_length', ['field' => $field, 'max' => $schema['maxLength']]);
         }
 
         if (isset($schema['enum']) && is_array($schema['enum']) && ! in_array($value, $schema['enum'], true)) {
-            $errors[$attribute][] = 'The selected '.$attribute.' is invalid.';
+            $errors[$attribute][] = $this->t('page_builder.validation.invalid_selection', ['field' => $field]);
         }
 
         $format = $schema['format'] ?? null;
         if ($format === 'url' && ! $this->isAllowedUrl($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be a valid URL, relative path, email link, phone link, or anchor.';
+            $errors[$attribute][] = $this->t('page_builder.validation.invalid_url', ['field' => $field]);
         }
 
         if ($format === 'email' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be a valid email address.';
+            $errors[$attribute][] = $this->t('page_builder.validation.invalid_email', ['field' => $field]);
         }
 
         if ($format === 'color' && preg_match('/^#(?:[0-9a-fA-F]{3}){1,2}$/', $value) !== 1) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be a valid hex color.';
+            $errors[$attribute][] = $this->t('page_builder.validation.invalid_color', ['field' => $field]);
         }
     }
 
@@ -182,7 +203,7 @@ class BlockConfigurationValidator
     private function validateInteger(mixed $value, array $schema, string $attribute, array &$errors): void
     {
         if (! is_int($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be an integer.';
+            $errors[$attribute][] = $this->t('page_builder.validation.must_be_integer', ['field' => $schema['label'] ?? $attribute]);
 
             return;
         }
@@ -197,7 +218,7 @@ class BlockConfigurationValidator
     private function validateNumber(mixed $value, array $schema, string $attribute, array &$errors): void
     {
         if (! is_int($value) && ! is_float($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be a number.';
+            $errors[$attribute][] = $this->t('page_builder.validation.must_be_number', ['field' => $schema['label'] ?? $attribute]);
 
             return;
         }
@@ -206,12 +227,13 @@ class BlockConfigurationValidator
     }
 
     /**
+     * @param  array<string, mixed>  $schema
      * @param  array<string, list<string>>  $errors
      */
-    private function validateBoolean(mixed $value, string $attribute, array &$errors): void
+    private function validateBoolean(mixed $value, array $schema, string $attribute, array &$errors): void
     {
         if (! is_bool($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be true or false.';
+            $errors[$attribute][] = $this->t('page_builder.validation.must_be_boolean', ['field' => $schema['label'] ?? $attribute]);
         }
     }
 
@@ -222,7 +244,7 @@ class BlockConfigurationValidator
     private function validateArray(mixed $value, array $schema, string $attribute, array &$errors, ?string $blockType): mixed
     {
         if (! is_array($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be an array.';
+            $errors[$attribute][] = $this->t('page_builder.validation.must_be_array', ['field' => $schema['label'] ?? $attribute]);
 
             return $value;
         }
@@ -237,7 +259,9 @@ class BlockConfigurationValidator
 
             if (($itemSchema['type'] ?? null) === 'object') {
                 if (! is_array($item)) {
-                    $errors[$itemAttribute][] = 'The '.$itemAttribute.' field must be an object.';
+                    $errors[$itemAttribute][] = $this->t('page_builder.validation.must_be_object', [
+                        'field' => $this->t('page_builder.validation.item_of', ['label' => $schema['label'] ?? $attribute, 'position' => $index + 1]),
+                    ]);
 
                     continue;
                 }
@@ -260,7 +284,7 @@ class BlockConfigurationValidator
     private function validateObjectValue(mixed $value, array $schema, string $attribute, array &$errors, ?string $blockType): mixed
     {
         if (! is_array($value)) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be an object.';
+            $errors[$attribute][] = $this->t('page_builder.validation.must_be_object', ['field' => $schema['label'] ?? $attribute]);
 
             return $value;
         }
@@ -274,12 +298,14 @@ class BlockConfigurationValidator
      */
     private function validateMinMax(int|float $value, array $schema, string $attribute, array &$errors): void
     {
+        $field = $schema['label'] ?? $attribute;
+
         if (isset($schema['min']) && $value < (int) $schema['min']) {
-            $errors[$attribute][] = 'The '.$attribute.' field must be at least '.$schema['min'].'.';
+            $errors[$attribute][] = $this->t('page_builder.validation.min_value', ['field' => $field, 'min' => $schema['min']]);
         }
 
         if (isset($schema['max']) && $value > (int) $schema['max']) {
-            $errors[$attribute][] = 'The '.$attribute.' field must not be greater than '.$schema['max'].'.';
+            $errors[$attribute][] = $this->t('page_builder.validation.max_value', ['field' => $field, 'max' => $schema['max']]);
         }
     }
 

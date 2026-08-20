@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import type { ApprovalStatus, Section } from '@/features/page-builder';
 import { PageBuilder } from '@/features/page-builder';
+import { useTranslation } from '@/hooks/use-translation';
 import AppLayout from '@/layouts/app-layout';
 import { resolveLocalizedText } from '@/lib/localized-text';
 import type { BreadcrumbItem } from '@/types';
@@ -33,6 +34,7 @@ export default function BuilderPage({
     available_block_relations,
     capabilities,
 }: BuilderPageProps) {
+    const __ = useTranslation();
     const [isSaving, setIsSaving] = useState(false);
     const [isAutoSaving, setIsAutoSaving] = useState(false);
     const [localSections, setLocalSections] = useState<Section[]>(sections);
@@ -104,7 +106,12 @@ export default function BuilderPage({
                 return data.url;
             } catch {
                 if (!options?.silent) {
-                    toast.error('Preview unavailable. Please try again.');
+                    toast.error(
+                        __(
+                            'builder.preview_unavailable',
+                            'Preview unavailable. Please try again.',
+                        ),
+                    );
                 }
 
                 return null;
@@ -112,14 +119,20 @@ export default function BuilderPage({
                 setIsPreviewRefreshing(false);
             }
         },
-        [page.id],
+        [page.id, __],
     );
 
     const breadcrumbs: BreadcrumbItem[] = [
-        { title: 'CMS', href: PageController.index.url() },
-        { title: 'Pages', href: PageController.index.url() },
+        {
+            title: __('builder.breadcrumb_cms', 'CMS'),
+            href: PageController.index.url(),
+        },
+        {
+            title: __('builder.breadcrumb_pages', 'Pages'),
+            href: PageController.index.url(),
+        },
         { title: displayTitle, href: PageController.edit.url(page.id) },
-        { title: 'Builder', href: '' },
+        { title: __('builder.breadcrumb_builder', 'Builder'), href: '' },
     ];
 
     // Load the iframe preview token once the builder mounts.
@@ -219,7 +232,10 @@ export default function BuilderPage({
 
                 if (axios.isAxiosError(err) && err.response?.status === 409) {
                     toast.error(
-                        'Conflict: this page was edited by another user. Refresh to load the latest version.',
+                        __(
+                            'builder.conflict_edited_elsewhere',
+                            'Conflict: this page was edited by another user. Refresh to load the latest version.',
+                        ),
                         { duration: 8000 },
                     );
                 }
@@ -230,7 +246,7 @@ export default function BuilderPage({
                     setIsAutoSaving(false);
                 }
             });
-    }, [page.id, refreshPreviewUrl]);
+    }, [page.id, refreshPreviewUrl, __]);
 
     // Auto-save: debounce 5s + maxWait 60s
     useEffect(() => {
@@ -335,24 +351,46 @@ export default function BuilderPage({
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    toast.success('Page builder saved successfully');
+                    toast.success(
+                        __(
+                            'builder.saved_successfully',
+                            'Page builder saved successfully',
+                        ),
+                    );
                     setHasUnsavedChanges(false);
                     setLastSavedAt(new Date());
                     setPageVersion((v) => v + 1);
                     void refreshPreviewUrl({ silent: true });
                 },
                 onError: (errors) => {
+                    const errorRecord = errors as Record<string, unknown>;
+                    const fieldMessages = Object.entries(errorRecord).filter(
+                        ([key]) => key !== 'status',
+                    );
+
                     if (
-                        (errors as Record<string, unknown>).status === 409 ||
-                        Object.keys(errors).length === 0
+                        errorRecord.status === 409 ||
+                        fieldMessages.length === 0
                     ) {
                         toast.error(
-                            'Conflict: this page was modified by another editor. Please refresh.',
+                            __(
+                                'builder.conflict_modified_elsewhere',
+                                'Conflict: this page was modified by another editor. Please refresh.',
+                            ),
                             { duration: 8000 },
                         );
                     } else {
+                        // Show the first validation message so the editor knows
+                        // exactly which field is wrong, not just that saving failed.
+                        const [, firstMessage] = fieldMessages[0];
                         toast.error(
-                            'Failed to save page builder. Please try again.',
+                            typeof firstMessage === 'string'
+                                ? firstMessage
+                                : __(
+                                      'builder.save_failed',
+                                      'Failed to save page builder. Please try again.',
+                                  ),
+                            { duration: 8000 },
                         );
                     }
                     console.error('Save errors:', errors);
@@ -379,10 +417,17 @@ export default function BuilderPage({
                 onSuccess: () => {
                     setScheduledPublishAt(publishAt);
                     setScheduledUnpublishAt(unpublishAt);
-                    toast.success('Schedule saved.');
+                    toast.success(
+                        __('builder.schedule_saved', 'Schedule saved.'),
+                    );
                 },
                 onError: () => {
-                    toast.error('Failed to save schedule.');
+                    toast.error(
+                        __(
+                            'builder.schedule_save_failed',
+                            'Failed to save schedule.',
+                        ),
+                    );
                 },
             },
         );
@@ -406,10 +451,17 @@ export default function BuilderPage({
             {
                 preserveScroll: true,
                 onSuccess: () => {
-                    toast.success('Template saved!');
+                    toast.success(
+                        __('builder.template_saved', 'Template saved!'),
+                    );
                 },
                 onError: () => {
-                    toast.error('Failed to save template.');
+                    toast.error(
+                        __(
+                            'builder.template_save_failed',
+                            'Failed to save template.',
+                        ),
+                    );
                 },
             },
         );
@@ -423,9 +475,20 @@ export default function BuilderPage({
                 preserveScroll: true,
                 onSuccess: () => {
                     setApprovalStatus('in_review');
-                    toast.success('Submitted for review.');
+                    toast.success(
+                        __(
+                            'builder.submitted_for_review',
+                            'Submitted for review.',
+                        ),
+                    );
                 },
-                onError: () => toast.error('Failed to submit for review.'),
+                onError: () =>
+                    toast.error(
+                        __(
+                            'builder.submit_for_review_failed',
+                            'Failed to submit for review.',
+                        ),
+                    ),
             },
         );
     };
@@ -438,9 +501,14 @@ export default function BuilderPage({
                 preserveScroll: true,
                 onSuccess: () => {
                     setApprovalStatus('approved');
-                    toast.success('Page approved.');
+                    toast.success(
+                        __('builder.page_approved', 'Page approved.'),
+                    );
                 },
-                onError: () => toast.error('Failed to approve page.'),
+                onError: () =>
+                    toast.error(
+                        __('builder.approve_failed', 'Failed to approve page.'),
+                    ),
             },
         );
     };
@@ -453,9 +521,17 @@ export default function BuilderPage({
                 preserveScroll: true,
                 onSuccess: () => {
                     setApprovalStatus('draft');
-                    toast.success('Page rejected and returned to draft.');
+                    toast.success(
+                        __(
+                            'builder.page_rejected',
+                            'Page rejected and returned to draft.',
+                        ),
+                    );
                 },
-                onError: () => toast.error('Failed to reject page.'),
+                onError: () =>
+                    toast.error(
+                        __('builder.reject_failed', 'Failed to reject page.'),
+                    ),
             },
         );
     };

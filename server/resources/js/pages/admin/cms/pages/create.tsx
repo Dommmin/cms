@@ -310,8 +310,8 @@ export default function Create({
                                                     />
                                                     <Label htmlFor="slug">
                                                         {__(
-                                                            'label.slug',
-                                                            'Slug',
+                                                            'builder.page_url_label',
+                                                            'Page URL (slug)',
                                                         )}
                                                     </Label>
                                                     <Input

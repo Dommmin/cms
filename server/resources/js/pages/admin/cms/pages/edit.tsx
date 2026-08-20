@@ -394,7 +394,10 @@ export default function Edit({
                                                 />
                                             ))}
                                             <SlugField
-                                                label={__('label.slug', 'Slug')}
+                                                label={__(
+                                                    'builder.page_url_label',
+                                                    'Page URL (slug)',
+                                                )}
                                                 name="slug"
                                                 value={slugValues}
                                                 onChange={setSlugValues}

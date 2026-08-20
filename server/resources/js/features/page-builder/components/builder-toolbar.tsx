@@ -13,6 +13,7 @@ import {
     LayoutTemplate,
     List,
     Plus,
+    Radio,
     Save,
     SlidersHorizontal,
     Sparkles,
@@ -32,7 +33,7 @@ import type { BuilderToolbarProps } from './builder-toolbar.types';
 export function BuilderToolbar({
     pageId,
     pageTitle,
-    isPublished: _isPublished,
+    isPublished,
     isSaving,
     isManualSaving,
     isAutoSaving,
@@ -76,8 +77,20 @@ export function BuilderToolbar({
                         <h1 className="truncate text-base font-semibold sm:text-lg">
                             {pageTitle}
                         </h1>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
                             {__('builder.page_builder', 'Page Builder')}
+                            {isPublished && (
+                                <span
+                                    className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-300"
+                                    title={__(
+                                        'builder.live_page_warning',
+                                        'This page is published — your changes go live automatically a few seconds after you stop typing.',
+                                    )}
+                                >
+                                    <Radio className="h-3 w-3" />
+                                    {__('builder.live_page_badge', 'Live')}
+                                </span>
+                            )}
                         </p>
                     </div>
                 </div>

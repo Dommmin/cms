@@ -3,14 +3,15 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from '@/hooks/use-translation';
 import type { SaveStatusProps } from '../builder-toolbar.types';
 
-function formatTimeSince(date: Date): string {
-    const diffMs = Date.now() - date.getTime();
-    const diffMin = Math.floor(diffMs / 60_000);
+type Translate = ReturnType<typeof useTranslation>;
 
-    if (diffMin < 1) return 'just now';
-    if (diffMin === 1) return '1 min ago';
+function formatTimeSince(date: Date, __: Translate): string {
+    const diffMin = Math.floor((Date.now() - date.getTime()) / 60_000);
 
-    return `${diffMin} min ago`;
+    if (diffMin < 1) return __('builder.just_now', 'just now');
+    if (diffMin === 1) return __('builder.min_ago_one', '1 min ago');
+
+    return __('builder.min_ago', { count: diffMin }, `${diffMin} min ago`);
 }
 
 export function SaveStatus({
@@ -29,7 +30,7 @@ export function SaveStatus({
         return () => clearInterval(id);
     }, [lastSavedAt]);
 
-    const timeSince = lastSavedAt ? formatTimeSince(lastSavedAt) : null;
+    const timeSince = lastSavedAt ? formatTimeSince(lastSavedAt, __) : null;
 
     if (isSaving) {
         return (
