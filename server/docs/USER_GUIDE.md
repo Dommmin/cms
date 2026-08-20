@@ -208,6 +208,7 @@ similar payloads are removed or rejected.
 
 **Useful features:**
 
+- **"Live" badge** — if the page is already published, a **Live** badge appears next to the page title. Autosave writes your changes to the live page automatically a few seconds after you stop typing — there is no separate "publish this edit" step for already-published pages, so treat every change to a live page as immediately visible to visitors.
 - **Undo / Redo** — up to 20 steps of history with the undo/redo buttons in the toolbar
 - **Navigator** — on desktop, use the left outline to jump to a section or block, hide/show items, or duplicate sections and blocks without scrolling through the full editor
 - **Cards / Canvas views** — use **Cards** for the full structured editor, or **Canvas** to see visual previews of all Page Builder block types directly in the page flow. In Canvas, click a block to select it, double-click it or use **Edit** to open the inspector, and edit simple text such as titles, subtitles, descriptions, and CTA labels directly on the preview.

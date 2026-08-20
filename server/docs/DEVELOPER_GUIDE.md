@@ -1042,17 +1042,21 @@ Same pattern as payment gateways.
 
 ### 14.4 Adding a Page Builder Block Type
 
-**Step 1: Add the enum case**
+Touches two repos. Skipping a step either fails CI (`blocks-contract` job / `scripts/check-blocks-contract.sh`)
+or fails silently (block renders as a generic fallback, or is missing a picker thumbnail — nothing errors).
+See `docs/page-builder-review.md` section 3b for the full audit this checklist is based on.
+
+**Step 1: Add the enum case** — `app/Enums/PageBlockTypeEnum.php`
 
 ```php
-// app/Enums/PageBlockTypeEnum.php
 case MyBlock = 'my_block';
 
 // In label():
 self::MyBlock => 'My Block Label',
 ```
+Skip → `BlockContractTest` fails ("keeps PageBlockTypeEnum and blocks registry in sync").
 
-**Step 2: Define the schema in `config/blocks.php`**
+**Step 2: Define the schema in `config/blocks.php`** — `schema` and `data_strategy` are **required**, everything else is strongly recommended:
 
 ```php
 'my_block' => [
@@ -1061,6 +1065,9 @@ self::MyBlock => 'My Block Label',
     'icon'        => 'layout-template',     // lucide icon name
     'category'    => 'content',             // groups blocks in the picker
     'enum'        => PageBlockTypeEnum::MyBlock,
+    'data_strategy' => BlockDataStrategy::None,   // None|Server|Hybrid — see BlockDataStrategy
+    'context_dependencies' => [],                  // subset of config('blocks.context_dependency_keys')
+    'allowed_children' => null,                     // null = no nesting restriction
 
     // Relations: which external models/media can be attached
     'allowed_relations' => [
@@ -1074,18 +1081,33 @@ self::MyBlock => 'My Block Label',
         'properties' => [
             'title'   => ['type' => 'string', 'label' => 'Title', 'maxLength' => 120],
             'columns' => ['type' => 'integer', 'label' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 3],
-            'style'   => ['type' => 'string', 'label' => 'Style', 'enum' => ['card', 'flat'], 'default' => 'card'],
+            'style'   => ['type' => 'string', 'label' => 'Style', 'enum' => ['card', 'flat'], 'enumLabels' => ['Card', 'Flat'], 'default' => 'card'],
             'body'    => ['type' => 'string', 'label' => 'Body', 'format' => 'richtext'],
         ],
     ],
 ],
 ```
+Skip `schema`/`data_strategy` → `BlockDefinition::getSchema()`/`getDataStrategy()` throw `InvalidArgumentException`
+at admin-save time. Always set `enumLabels` alongside `enum` — the admin form falls back to the raw value
+(e.g. `card`) if it's missing.
 
 Available field formats: `textarea`, `richtext`, `url`, `color`, `code`. Use `enum` for Select dropdowns, `array` for repeaters.
 
-Available categories: `layout`, `content`, `ecommerce`, `marketing`, `media`, `forms`, `conversion`, `navigation`, `custom`.
+Available categories: `layout`, `content`, `ecommerce`, `marketing`, `social-proof`, `media`, `conversion`, `advanced`
+(must match `CATEGORY_LABELS` in `server/resources/js/features/page-builder/components/block-type-picker.tsx`
+— a category outside this list still saves but has no group label in the picker).
 
-**Step 3: Create the frontend block component**
+**Step 3: Export the schema snapshot and regenerate TS types**
+
+```bash
+docker compose exec php php artisan blocks:export
+cp server/storage/app/blocks.schema.json server/tests/Unit/PageBuilder/snapshots/blocks.schema.json
+docker compose exec php npm run generate:blocks-types    # admin SPA
+docker compose exec node npm run generate:blocks-types   # storefront
+```
+Skip → `blocks:export --check`, and both `generate:blocks-types:check` runs, fail in CI (`blocks-contract` job).
+
+**Step 4: Create the frontend block component and register it**
 
 ```tsx
 // client/components/page-builder/blocks/my-block.tsx
@@ -1106,31 +1128,53 @@ export function MyBlock({ block }: Props) {
 }
 ```
 
-**Step 4: Register in `block-renderer.tsx`**
-
 ```tsx
-// client/components/page-builder/block-renderer.tsx
-import { MyBlock } from "./blocks/my-block";
+// client/components/page-builder/block-registry.tsx
+// block-renderer.tsx is registry-only — no switch/case (CI greps for `switch` and fails the build if found).
+const MyBlock = dynamic(() => import('./blocks/my-block').then((m) => ({ default: m.MyBlock })));
 
-case "my_block":
-  return <MyBlock block={block} />;
+export const blockRegistry = {
+  // ...
+  my_block: MyBlock,
+} satisfies BlockRegistry;
 ```
+Skip → `validateBlockContract()` warns "not registered in storefront renderer registry"; `BlockRenderer` throws,
+caught by `BlockErrorBoundary` — the block silently shows a "RENDER ERROR" card instead of content. No CI failure.
 
-**Step 5: Add to the `BlockType` union in `client/types/api.ts`**
+**Step 5: Add to `PageBlockTypeEnum` mirror and the `BlockType` union**
 
 ```ts
+// client/components/page-builder/page-block-type-enum.ts
+MyBlock: 'my_block',
+
+// client/types/api.ts
 export type BlockType = ... | "my_block";
 ```
+Skip → `tsc` error; `client/tests/unit/block-registry.test.ts` contract test fails.
+
+**Step 6 (recommended, not enforced by CI): admin canvas preview + picker thumbnail**
+
+- `server/resources/js/features/page-builder/components/canvas-block-preview.tsx` — add a case to the
+  dispatch in `CanvasBlockPreview()`, or accept the generic `FallbackPreview`.
+- `server/resources/js/features/page-builder/components/block-type-picker.tsx` — add an entry to
+  `BLOCK_THUMBNAILS` (falls back to no thumbnail, not an error, if skipped).
+
+Both of these exist only because of the admin-side canvas preview, which duplicates the real storefront
+render — see `docs/page-builder-review.md` section 5 for the plan to retire it. Once the canvas is removed,
+this step goes away entirely.
+
+**Step 7: Add a Vitest case** — `client/tests/unit/page-builder-renderers.test.tsx` (not enforced, but every
+other block has one; add yours for parity).
 
 #### DB-driven blocks
 
 For blocks that pull data from the database (products, brands, posts), use `allowed_relations` with model types. The backend's `BlockRelationService` resolves relations and embeds them in the API response as `block.relations[].data`. Use `getRelationsByKey(block.relations, "slot_name")` to extract them in the component.
 
-For "all brands / all products" source mode, add a `source` enum field (`manual` / `all`) and handle the "all" case server-side by eager-loading and injecting all records into a synthetic relation array (or handle in the component via a separate API fetch).
+For "all brands / all products" source mode, add a `source` enum field (`manual` / `all`) and handle the "all" case server-side by eager-loading and injecting all records into a synthetic relation array (or handle in the component via a separate API fetch). Set `data_strategy` to `Server` or `Hybrid` when the block resolves data server-side this way — the admin canvas preview cannot show this data (it never calls the API), so the storefront iframe preview (not canvas) is the only accurate preview for these blocks.
 
 #### Custom / client-specific blocks
 
-Use `'category' => 'custom'` for blocks tailored to a specific client's design (e.g., a client's specific hero layout, a branded section). These appear in a "Custom" group in the block picker and signal to future developers that they may not be reusable across projects.
+Use `'category' => 'advanced'` for blocks tailored to a specific client's design (e.g., a client's specific hero layout, a branded section) or gated behind a permission (see `custom_html`, gated on `cms.custom_html.manage`).
 
 #### Section scroll animations
 
@@ -1140,50 +1184,34 @@ Animations are stored in `section.settings.animation` (one of: `fade-in`, `fade-
 
 ### 14.5 Adding a Page Module Type
 
-Page modules are data-driven page types (e.g. products catalogue, blog listing).
+Page modules are data-driven `page_type=module` page types (e.g. FAQ, blog listing, product catalogue).
+Unlike page builder blocks, there is no dynamic registry or database table for these — the module list is a
+plain config array, and rendering is a `switch` on the `module_name` string.
+
+**Step 1: Register the module** — `config/cms/modules.php`:
 
 ```php
-// In a ServiceProvider or artisan command
-$registry = app(ModuleRegistryService::class);
-
-$registry->registerModule('my-module', [
-    'name'                 => 'My Module',
-    'icon'                 => 'layout',
-    'description'          => 'Description of what this module does',
-    'has_list_page'        => true,
-    'has_detail_page'      => true,
-    'list_route_pattern'   => '/my-module',
-    'detail_route_pattern' => '/my-module/{slug}',
-    'model_class'          => MyModel::class,
-    'route_key_name'       => 'slug',
-    'list_layouts'         => [
-        'grid' => [
-            'name'      => 'Grid',
-            'component' => 'MyModuleGrid',
-            'schema'    => [
-                'per_page' => [
-                    'type' => 'integer',
-                    'label' => 'Items per Page',
-                    'default' => 12,
-                    'min' => 1,
-                    'max' => 100,
-                ],
-            ],
-            'default_config' => [
-                'per_page' => 12,
-            ],
-        ],
+'my-module' => [
+    'label' => 'My Module',
+    'description' => 'What this module does.',
+    'frontend_renderer' => 'my-module',
+    'module_config_schema' => [
+        'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
     ],
-    'detail_layouts' => [
-        'default' => [
-            'name'      => 'Default Detail',
-            'component' => 'MyModuleDetail',
-        ],
-    ],
-]);
-
-$registry->sync(); // call once to persist to database
+],
 ```
+This key becomes the value stored in `pages.module_name` and the option shown in the page-type select
+(`StorePageRequest`/`UpdatePageRequest` read `config('cms.modules')` for the allowed-values list).
+
+**Step 2: Add the storefront renderer** — `client/components/page-builder/module-renderer.tsx`:
+
+```tsx
+case 'my-module':
+  return <MyModuleComponent page={page} />;
+```
+
+**Step 3 (if the module needs its own data):** add a component under
+`client/components/page-builder/modules/` and read `page.module_config` for its settings.
 
 #### Dynamic Module Pagination & API Guardrails
 
