@@ -60,6 +60,7 @@ export function DynamicBlockForm({
                             <SchemaField
                                 key={key}
                                 fieldKey={key}
+                                i18nKey={key}
                                 schema={propSchema}
                                 value={block.configuration[key]}
                                 onChange={(v) => updateConfigField(key, v)}

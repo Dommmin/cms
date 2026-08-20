@@ -309,10 +309,13 @@ export function PageBuilder({
         () =>
             Object.fromEntries(
                 Object.entries(data.available_block_relations).map(
-                    ([type, config]) => [type, config.name],
+                    ([type, config]) => [
+                        type,
+                        __(`blocks.${type}.name`, config.name),
+                    ],
                 ),
             ),
-        [data.available_block_relations],
+        [data.available_block_relations, __],
     );
     const pageHealth = useMemo(
         () => analyzePageHealth({ sections, blockLabels }),

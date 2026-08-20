@@ -9,39 +9,54 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { useTranslation } from '@/hooks/use-translation';
+import { useBlockFieldTranslation } from '../../hooks/use-block-field-i18n';
 import type { StringSchemaProperty } from '../../types';
 import type { FieldProps } from '../dynamic-block-form.types';
 
 export function StringField({
     fieldKey,
+    i18nKey,
     schema,
     value,
     onChange,
     blockType,
 }: FieldProps) {
+    const __ = useTranslation();
+    const t = useBlockFieldTranslation(blockType);
     const s = schema as StringSchemaProperty;
     const str = (value as string | undefined) ?? '';
-    const label = s.label ?? fieldKey;
+    const label = t.field(i18nKey, 'label', s.label ?? fieldKey) ?? fieldKey;
+    const description = t.field(i18nKey, 'description', s.description);
+    const placeholder = t.field(i18nKey, 'placeholder', s.placeholder);
+    const selectPlaceholder = (fieldLabel: string) =>
+        __(
+            'builder.select_field_placeholder',
+            { field: fieldLabel.toLowerCase() },
+            `Select ${fieldLabel.toLowerCase()}…`,
+        );
 
     if (s.enum && s.enum.length > 0) {
         return (
             <div className="space-y-1.5">
                 <Label htmlFor={fieldKey}>{label}</Label>
-                {s.description && (
+                {description && (
                     <p className="text-xs text-muted-foreground">
-                        {s.description}
+                        {description}
                     </p>
                 )}
                 <Select value={str} onValueChange={onChange}>
                     <SelectTrigger id={fieldKey}>
-                        <SelectValue
-                            placeholder={`Select ${label.toLowerCase()}…`}
-                        />
+                        <SelectValue placeholder={selectPlaceholder(label)} />
                     </SelectTrigger>
                     <SelectContent>
-                        {s.enum.map((opt) => (
+                        {s.enum.map((opt, index) => (
                             <SelectItem key={opt} value={opt}>
-                                {opt}
+                                {t.option(
+                                    i18nKey,
+                                    opt,
+                                    s.enumLabels?.[index] ?? opt,
+                                )}
                             </SelectItem>
                         ))}
                     </SelectContent>
@@ -60,9 +75,9 @@ export function StringField({
         return (
             <div className="space-y-1.5">
                 <Label>{label}</Label>
-                {s.description && (
+                {description && (
                     <p className="text-xs text-muted-foreground">
-                        {s.description}
+                        {description}
                     </p>
                 )}
                 <RichTextEditor
@@ -78,15 +93,15 @@ export function StringField({
         return (
             <div className="space-y-1.5">
                 <Label htmlFor={fieldKey}>{label}</Label>
-                {s.description && (
+                {description && (
                     <p className="text-xs text-muted-foreground">
-                        {s.description}
+                        {description}
                     </p>
                 )}
                 <Textarea
                     id={fieldKey}
                     value={str}
-                    placeholder={s.placeholder}
+                    placeholder={placeholder}
                     onChange={(e) => onChange(e.target.value)}
                     rows={3}
                 />
@@ -98,9 +113,9 @@ export function StringField({
         return (
             <div className="space-y-1.5">
                 <Label htmlFor={fieldKey}>{label}</Label>
-                {s.description && (
+                {description && (
                     <p className="text-xs text-muted-foreground">
-                        {s.description}
+                        {description}
                     </p>
                 )}
                 <div className="flex items-center gap-2">
@@ -127,15 +142,15 @@ export function StringField({
         return (
             <div className="space-y-1.5">
                 <Label htmlFor={fieldKey}>{label}</Label>
-                {s.description && (
+                {description && (
                     <p className="text-xs text-muted-foreground">
-                        {s.description}
+                        {description}
                     </p>
                 )}
                 <Textarea
                     id={fieldKey}
                     value={str}
-                    placeholder={s.placeholder}
+                    placeholder={placeholder}
                     onChange={(e) => onChange(e.target.value)}
                     rows={6}
                     className="font-mono text-sm"
@@ -147,14 +162,14 @@ export function StringField({
     return (
         <div className="space-y-1.5">
             <Label htmlFor={fieldKey}>{label}</Label>
-            {s.description && (
-                <p className="text-xs text-muted-foreground">{s.description}</p>
+            {description && (
+                <p className="text-xs text-muted-foreground">{description}</p>
             )}
             <Input
                 id={fieldKey}
                 type={s.format === 'url' ? 'url' : 'text'}
                 value={str}
-                placeholder={s.placeholder}
+                placeholder={placeholder}
                 maxLength={s.maxLength}
                 onChange={(e) => onChange(e.target.value)}
             />

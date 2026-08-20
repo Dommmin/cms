@@ -149,13 +149,22 @@ class HandleInertiaRequests extends Middleware
 
     private function loadAdminTranslations(): array
     {
-        return Cache::remember('admin_translations_v2', 3600, function (): array {
+        return Cache::remember('admin_translations_v3', 3600, function (): array {
             $result = [];
 
             foreach (glob(lang_path('*/admin.php')) ?: [] as $file) {
                 $locale = basename(dirname($file));
                 $translations = require $file;
                 $result[$locale] = Arr::dot($translations);
+            }
+
+            foreach (glob(lang_path('*/blocks.php')) ?: [] as $file) {
+                $locale = basename(dirname($file));
+                $blockTranslations = require $file;
+                $result[$locale] = array_merge(
+                    $result[$locale] ?? [],
+                    Arr::dot(['blocks' => $blockTranslations]),
+                );
             }
 
             return $result;

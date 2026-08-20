@@ -2,18 +2,23 @@ import { PlusIcon, TrashIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useTranslation } from '@/hooks/use-translation';
+import { useBlockFieldTranslation } from '../../hooks/use-block-field-i18n';
 import type { ArraySchemaProperty } from '../../types';
 import type { RepeaterFieldProps } from '../dynamic-block-form.types';
 
 export function RepeaterField({
     fieldKey,
+    i18nKey,
     schema,
     value,
     onChange,
+    blockType,
     renderField,
 }: RepeaterFieldProps) {
     const __ = useTranslation();
+    const t = useBlockFieldTranslation(blockType);
     const s = schema as ArraySchemaProperty;
+    const label = t.field(i18nKey, 'label', s.label ?? fieldKey) ?? fieldKey;
     const items = (value as Record<string, unknown>[] | undefined) ?? [];
     const subProperties = s.items?.properties ?? {};
 
@@ -44,7 +49,7 @@ export function RepeaterField({
     return (
         <div className="space-y-3">
             <div className="flex items-center justify-between">
-                <Label>{s.label ?? fieldKey}</Label>
+                <Label>{label}</Label>
                 <Button
                     type="button"
                     variant="outline"
@@ -77,6 +82,11 @@ export function RepeaterField({
                             size="icon"
                             className="h-7 w-7 text-destructive"
                             onClick={() => removeItem(idx)}
+                            title={__('builder.remove_item', 'Remove item')}
+                            aria-label={__(
+                                'builder.remove_item',
+                                'Remove item',
+                            )}
                         >
                             <TrashIcon className="h-3.5 w-3.5" />
                         </Button>
@@ -86,6 +96,7 @@ export function RepeaterField({
                             ([subKey, subSchema]) =>
                                 renderField({
                                     fieldKey: `${fieldKey}.${idx}.${subKey}`,
+                                    i18nKey: `${i18nKey}.items.${subKey}`,
                                     schema: subSchema,
                                     value: item[subKey],
                                     onChange: (v) => updateItem(idx, subKey, v),
