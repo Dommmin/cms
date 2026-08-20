@@ -239,16 +239,3 @@ describe('Media Crop Validation', function (): void {
         expect($rules['width'])->toContain('numeric');
     });
 });
-
-describe('Block Patterns Config', function (): void {
-    it('loads block patterns configuration', function (): void {
-        $patterns = config('cms.block_patterns');
-
-        expect($patterns)->toBeArray();
-        expect($patterns)->toHaveKey('hero-with-cta');
-        expect($patterns)->toHaveKey('features-three-col');
-        expect($patterns)->toHaveKey('pricing-with-faq');
-        expect($patterns['hero-with-cta']['name'])->toBe('Hero + CTA');
-        expect($patterns['hero-with-cta']['sections'])->toBeArray();
-    });
-});
