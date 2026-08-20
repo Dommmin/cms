@@ -119,6 +119,10 @@ export function ResponsivePreviewPanel({
                                 'builder.fullscreen_preview',
                                 'Fullscreen preview',
                             )}
+                            aria-label={__(
+                                'builder.fullscreen_preview',
+                                'Fullscreen preview',
+                            )}
                         >
                             <Maximize2 className="h-4 w-4" />
                         </Button>
@@ -130,6 +134,10 @@ export function ResponsivePreviewPanel({
                             onClick={onRefresh}
                             disabled={isRefreshing}
                             title={__(
+                                'builder.refresh_preview',
+                                'Refresh preview',
+                            )}
+                            aria-label={__(
                                 'builder.refresh_preview',
                                 'Refresh preview',
                             )}
@@ -148,6 +156,10 @@ export function ResponsivePreviewPanel({
                             className="h-8 w-8"
                             onClick={onOpenPreview}
                             title={__('builder.open_preview', 'Open preview')}
+                            aria-label={__(
+                                'builder.open_preview',
+                                'Open preview',
+                            )}
                         >
                             <ExternalLink className="h-4 w-4" />
                         </Button>
@@ -211,6 +223,10 @@ export function ResponsivePreviewPanel({
                                 'builder.refresh_preview',
                                 'Refresh preview',
                             )}
+                            aria-label={__(
+                                'builder.refresh_preview',
+                                'Refresh preview',
+                            )}
                         >
                             <RefreshCw
                                 className={cn(
@@ -226,6 +242,10 @@ export function ResponsivePreviewPanel({
                             className="h-8 w-8"
                             onClick={onOpenPreview}
                             title={__('builder.open_preview', 'Open preview')}
+                            aria-label={__(
+                                'builder.open_preview',
+                                'Open preview',
+                            )}
                         >
                             <ExternalLink className="h-4 w-4" />
                         </Button>
