@@ -39,6 +39,7 @@ use Spatie\Translatable\HasTranslations;
  * @property string|null $excerpt
  * @property PageLayoutEnum $layout
  * @property array<string, mixed>|null $builder_snapshot
+ * @property bool $has_unpublished_changes
  * @property PageTypeEnum $page_type
  * @property string|null $module_name
  * @property string|null $system_page_key
@@ -144,7 +145,7 @@ use Spatie\Translatable\HasTranslations;
  */
 #[Fillable([
     'parent_id', 'locale', 'title', 'slug', 'content', 'rich_content', 'excerpt', 'layout',
-    'builder_snapshot', 'page_type', 'module_name', 'system_page_key', 'module_config',
+    'builder_snapshot', 'has_unpublished_changes', 'page_type', 'module_name', 'system_page_key', 'module_config',
     'theme_id', 'is_published', 'published_at', 'scheduled_publish_at', 'scheduled_unpublish_at',
     'published_version_id', 'draft_version_id', 'position',
     'seo_title', 'seo_description', 'seo_canonical', 'meta_robots', 'og_image', 'sitemap_exclude', 'available_locales',
@@ -420,6 +421,7 @@ class Page extends Model
             'page_type' => PageTypeEnum::class,
             'module_config' => 'array',
             'builder_snapshot' => 'array',
+            'has_unpublished_changes' => 'boolean',
             'available_locales' => 'array',
             'is_published' => 'boolean',
             'published_at' => 'datetime',
