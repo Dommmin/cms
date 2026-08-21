@@ -1158,16 +1158,9 @@ export type BlockType = ... | "my_block";
 ```
 Skip → `tsc` error; `client/tests/unit/block-registry.test.ts` contract test fails.
 
-**Step 6 (recommended, not enforced by CI): admin canvas preview + picker thumbnail**
-
-- `server/resources/js/features/page-builder/components/canvas-block-preview.tsx` — add a case to the
-  dispatch in `CanvasBlockPreview()`, or accept the generic `FallbackPreview`.
-- `server/resources/js/features/page-builder/components/block-type-picker.tsx` — add an entry to
-  `BLOCK_THUMBNAILS` (falls back to no thumbnail, not an error, if skipped).
-
-Both of these exist only because of the admin-side canvas preview, which duplicates the real storefront
-render — see `docs/page-builder-review.md` section 5 for the plan to retire it. Once the canvas is removed,
-this step goes away entirely.
+**Step 6 (optional, not enforced by CI): picker thumbnail** — `server/resources/js/features/page-builder/components/block-thumbnail.tsx`
+renders every block type's icon in the type picker; it falls back to a generic icon for any type it doesn't
+recognize, so adding an explicit thumbnail is cosmetic, not required.
 
 **Step 7: Add a Vitest case** — `client/tests/unit/page-builder-renderers.test.tsx` (not enforced, but every
 other block has one; add yours for parity).
@@ -1176,7 +1169,7 @@ other block has one; add yours for parity).
 
 For blocks that pull data from the database (products, brands, posts), use `allowed_relations` with model types. The backend's `BlockRelationService` resolves relations and embeds them in the API response as `block.relations[].data`. Use `getRelationsByKey(block.relations, "slot_name")` to extract them in the component.
 
-For "all brands / all products" source mode, add a `source` enum field (`manual` / `all`) and handle the "all" case server-side by eager-loading and injecting all records into a synthetic relation array (or handle in the component via a separate API fetch). Set `data_strategy` to `Server` or `Hybrid` when the block resolves data server-side this way — the admin canvas preview cannot show this data (it never calls the API), so the storefront iframe preview (not canvas) is the only accurate preview for these blocks.
+For "all brands / all products" source mode, add a `source` enum field (`manual` / `all`) and handle the "all" case server-side by eager-loading and injecting all records into a synthetic relation array (or handle in the component via a separate API fetch). Set `data_strategy` to `Server` or `Hybrid` when the block resolves data server-side this way — the builder's iframe preview (which renders the real storefront) is the only accurate way to see this data while editing.
 
 #### Custom / client-specific blocks
 
@@ -1620,15 +1613,28 @@ Implemented in `resources/js/hooks/use-builder-state.ts` using `useReducer` with
 
 `resources/js/features/page-builder/components/page-inspector.tsx` renders the right-panel editor for the currently active section or block. It reuses `SectionForm` and `BlockForm`, so inline editing remains the fallback while the inspector gets the same schema-driven fields and relation controls.
 
-### Canvas View
+### Click-to-select in the preview
 
-`resources/js/features/page-builder/components/canvas-view.tsx` renders the visual editor mode. It applies section variant, layout and padding styles, delegates block previews to `CanvasBlockPreview`, and keeps Cards view as the full-schema editing fallback. `CanvasBlockPreview` has admin-native previews for all 30 current Page Builder block types; relational and interactive blocks use stable static previews without storefront imports or API calls.
+`client/components/page-builder/section-renderer.tsx` tags every block wrapper with `data-block-id={block.id}`
+and, when rendered with `isBuilderPreview` (threaded from `CmsDynamicPage` → `PageContent`'s `page_preview_token`
+check → `PageRenderer` → `SectionRenderer`), attaches a click handler that posts
+`{ type: 'pb:block-click', blockId }` to `window.parent` — inert outside an iframe (`window.parent === window`
+guard). `resources/js/features/page-builder/components/responsive-preview-panel.tsx` listens for that message,
+validates `event.origin` against the current `previewUrl`'s origin, and calls `onBlockSelect(blockId)`, which
+`page-builder.tsx`'s `handlePreviewBlockSelect` resolves to a section/block `client_id` pair by matching the
+DB `id`. This only works for blocks that already have a DB id — a block added since the last save has none yet
+(the save response never patches ids back into client state), so clicking it in the preview is a no-op.
 
-Inline text editing is intentionally limited to scalar configuration fields: `title`, `heading`, `subtitle`, `description`, `primary_label`, and `secondary_label`. Canvas sends edits through `onInlineEdit(sectionIndex, blockIndex, field, value)`, and `useBuilderState.updateBlockConfigurationField()` writes the value into `block.configuration` so normal save/autosave/version flows continue to apply.
+`isBuilderPreview` also makes `PageRenderer` bypass its `!page.is_published` early return, so previewing a
+brand-new, never-published page works instead of rendering nothing.
 
 ### Simple / Advanced Mode
 
-`PageBuilder` owns `editorMode: 'simple' | 'advanced'` and passes it through toolbar, cards, canvas inspector, section forms and block forms. Simple mode switches to Canvas and filters `DynamicBlockForm` to primary scalar fields plus media relations; it hides linked-content, section animation and block Advanced controls. Advanced mode renders the full schema-driven form. The mode only changes UI visibility and must not delete keys from `block.configuration`, `block.relations` or `section.settings`.
+`PageBuilder` owns `editorMode: 'simple' | 'advanced'` and passes it through toolbar, inspector, section forms
+and block forms. Simple mode filters `DynamicBlockForm` to primary scalar fields plus media relations; it hides
+linked-content, section animation and block Advanced controls. Advanced mode renders the full schema-driven
+form. The mode only changes UI visibility and must not delete keys from `block.configuration`,
+`block.relations` or `section.settings`.
 
 ### Image Crop Variants
 
@@ -1652,7 +1658,7 @@ and the `SectionLazyWrapper` placeholder path.
 
 ### Responsive Preview
 
-`resources/js/features/page-builder/components/responsive-preview-panel.tsx` renders the sticky desktop side panel with Inspector, Health and Preview tabs. `BuilderPage` fetches a signed preview URL through `PageBuilderController::previewUrl()`, refreshes it after manual save/autosave, and passes stale/current state from `hasUnsavedChanges` so editors can see whether the preview matches the last saved snapshot.
+`resources/js/features/page-builder/components/responsive-preview-panel.tsx` renders the sticky desktop side panel with Inspector, Health and Preview tabs. `builder.tsx` fetches an initial signed preview URL through `PageBuilderController::previewUrl()` (DB-backed `PagePreviewToken`, reads `builder_snapshot`/live tables per the draft/live rules above) on mount, then keeps the iframe current from local editor state via `PageBuilderController::previewDraft()` — debounced ~1.2s after `sections` changes (`PagePreviewService::cacheDraftSnapshot()` stores the in-progress snapshot in cache under a fresh token, nothing is written to the page). This means the preview reflects unsaved edits almost immediately, decoupled from the (slower) autosave cycle. `isStale`/`updatedAt` on the panel are still driven by `hasUnsavedChanges` as a rough approximation, not an exact match to the last preview render.
 
 ### Copy/Paste Blocks
 

@@ -670,3 +670,70 @@ przenosi draft na żywo.
 `make check` zielone po partiach 1A–1D (partia 1E to tylko dokumentacja). Pełny
 `php artisan test --compact` — 903 passed / 3 skipped po ostatniej partii kodu, bez regresji względem
 stanu z Fazy 3.
+
+---
+
+## Log wdrożenia (Faza 5 — Usunięcie canvasu, 2026-08-20)
+
+Zadanie 2 wdrożone tego samego dnia, po zaakceptowaniu Zadania 1. W trakcie realizacji okazało się, że
+założenie planu „`data-block-id` już jest w DOM w `section-renderer.tsx`” było błędne — zweryfikowane
+dopiero przy implementacji, nie w fazie planowania. Zakres dostosowany (pytanie do użytkownika,
+odpowiedź: pełny zakres + naprawa błędu `PageRenderer`).
+
+### Zrobione (przed usunięciem canvasu, zgodnie z planem)
+
+- **Klik-do-zaznaczenia w iframe**: `client/components/page-builder/section-renderer.tsx` — dodano
+  `data-block-id={block.id}` do wrappera bloku (oba warianty renderowania) oraz `onClick` wysyłający
+  `postMessage({type:'pb:block-click', blockId}, '*')` do `window.parent`, aktywny tylko gdy nowa flaga
+  `isBuilderPreview` jest `true` i strona faktycznie jest w iframe (`window.parent !== window`). Flaga
+  przeprowadzona przez `PageRendererProps`/`SectionRendererProps` z `CmsDynamicPage` (gdzie już istniał
+  `isPreview = !!previewToken`, wcześniej nigdzie dalej nie przekazywany) — **odkryto przy okazji, że to
+  inna flaga niż `isPreview` używana w `PageRenderer`/`SectionRenderer` dla `AdminBlockOverlay`, które
+  bazuje na ciasteczku `admin_preview` (funkcja „Admin Bar Level 2”, zupełnie inny mechanizm podglądu na
+  żywym storefroncie)**. `responsive-preview-panel.tsx` nasłuchuje `message`, waliduje `event.origin`
+  względem originu bieżącego `previewUrl`, i woła nowy prop `onBlockSelect`; `page-builder.tsx`
+  (`handlePreviewBlockSelect`) dopasowuje kliknięty `blockId` (DB `id`) do sekcji/bloku w lokalnym stanie
+  i ustawia zaznaczenie w inspektorze. **Ograniczenie udokumentowane, nie naprawione**: nowo dodane
+  bloki nie mają DB `id` dopóki strona nie zostanie zapisana i przeładowana (odpowiedź zapisu nigdy nie
+  aktualizuje `id` w stanie klienta) — klik w taki blok w podglądzie jest no-opem.
+- **Podgląd bez zapisu**: nowy endpoint `POST admin.cms.pages.builder.preview-draft`
+  (`PageBuilderController::previewDraft()`) — waliduje snapshot łagodnie (te same reguły co autosave,
+  `UpdatePageBuilderRequest` rozszerzony o tę trasę), cache'uje go przez nowe
+  `PagePreviewService::cacheDraftSnapshot()`/`findCachedDraft()` (Laravel cache, nie baza) pod świeżym
+  tokenem, zwraca URL podglądu w tym samym formacie co `previewUrl()`. `Api\V1\PageController::show()`
+  sprawdza cache PRZED istniejącym lookupem `PagePreviewToken` w bazie. `builder.tsx` debounce'uje
+  wywołanie ~1,2 s po każdej zmianie `sections` (niezależnie i szybciej niż debounce autozapisu 5 s/60 s),
+  więc iframe pokazuje niezapisane zmiany niemal natychmiast.
+- **Naprawiony przy okazji bug** (zgłoszony użytkownikowi przed kontynuacją, zaakceptowany do naprawy):
+  `PageRenderer` (client) miał bezwarunkowe `if (!page.is_published) return null;` — podgląd zupełnie
+  nowej, nigdy niepublikowanej strony przez `?preview_token=` nie renderował nic, mimo że warstwa API na
+  to pozwalała. Naprawione przez ominięcie tego warunku, gdy `isBuilderPreview` jest `true`.
+- Testy: `PagePreviewDraftEndpointTest` (endpoint cache'uje i nie dotyka bazy), `page-renderer-preview.test.tsx`
+  (bypass `is_published`), rozszerzony `page-builder-renderers.test.tsx` (`data-block-id` w DOM).
+
+### Usunięcie canvasu
+
+- Usunięto `canvas-block-preview.tsx` (44,6 KB) + `.types.ts` + `.test.tsx`, `canvas-view.tsx` + `.types.ts`.
+- Usunięto przełącznik Cards/Canvas z `builder-toolbar.tsx` (+ ikony `LayoutDashboard`/`List`, teraz
+  nieużywane) i `viewMode`/`onViewModeChange` z `builder-toolbar.types.ts`.
+- `page-builder.tsx`: usunięto stan `viewMode`, `inspectorOpen`, funkcje `handleEditBlock`/`handleInlineEdit`
+  (istniały wyłącznie dla canvasu) oraz martwy już fallback „standalone inspector” (renderowany dawniej
+  tylko gdy `viewMode !== 'cards'`). `ResponsivePreviewPanel` (iframe) jest teraz jedynym widokiem edytora.
+  Przy okazji usunięto z hooka `useBuilderState` funkcję `updateBlockConfigurationField` — używana
+  wyłącznie przez usunięty `handleInlineEdit`.
+- Usunięto osierocone klucze tłumaczeń `builder.cards`/`builder.canvas`/`builder.cards_view`/
+  `builder.canvas_view` z `lang/{en,pl}/admin.php`.
+- `.ai/guide.md`: B11 („Inline Editing / Canvas View”) oznaczone jako usunięte w B20; B16 („Simple/Advanced”)
+  zaktualizowane (nie przełącza już na Canvas); nowy wpis B20 opisujący całość zmiany; USER_GUIDE.md
+  (nowy opis klik-do-zaznaczenia zamiast opisu Canvas), DEVELOPER_GUIDE.md (sekcja „Canvas View” zastąpiona
+  „Click-to-select in the preview”, „Responsive Preview” zaktualizowana o `previewDraft()`, Krok 6 w §14.4
+  uproszczony — canvas usunięty, `BlockThumbnail` ma fallback więc krok jest w pełni opcjonalny).
+
+### Zweryfikowane
+`make check` zielone (3×, po każdej partii: klik-do-zaznaczenia+endpoint, usunięcie plików canvasu,
+dokumentacja). `php artisan test --compact` — 904 passed / 3 skipped. `npx vitest run` (client, pełny) —
+2 znane, niepowiązane, wcześniej istniejące awarie (`metafields.test.ts`, potwierdzone przez `git stash` na
+czystym drzewie), zero nowych. `npx vitest run` (server, pełny) — 2 znane, wcześniej istniejące awarie
+(`dynamic-block-form.test.tsx`, `media-picker-modal.test.tsx`, opisane w Fazie 3), `canvas-block-preview.test.tsx`
+poprawnie zniknął z listy plików testowych. `npm run types`/`eslint --max-warnings=0`/`prettier --check`
+zielone po obu stronach monorepo.
