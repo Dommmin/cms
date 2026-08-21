@@ -52,7 +52,7 @@ export function PageHeader({
 
             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-1">
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                    <h1 className="font-[family-name:var(--font-heading)] text-2xl font-semibold tracking-tight sm:text-3xl">
                         {title}
                     </h1>
                     {description && (

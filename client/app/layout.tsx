@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Geist, Geist_Mono, Playfair_Display } from 'next/font/google';
+import { Archivo, Geist, Geist_Mono, Source_Sans_3 } from 'next/font/google';
 import { cookies, headers } from 'next/headers';
 
 import { ToastContainer } from 'react-toastify';
@@ -45,8 +45,15 @@ const geistMono = Geist_Mono({
     display: 'swap',
 });
 
-const playfair = Playfair_Display({
-    variable: '--font-playfair',
+const archivo = Archivo({
+    variable: '--font-archivo',
+    subsets: ['latin'],
+    weight: ['500', '600', '700', '800'],
+    display: 'swap',
+});
+
+const sourceSans = Source_Sans_3({
+    variable: '--font-source-sans',
     subsets: ['latin'],
     display: 'swap',
 });
@@ -188,7 +195,7 @@ export default async function RootLayout({
                 />
             </head>
             <body
-                className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} antialiased${isAdminPreview ? 'pt-10' : ''}`}
+                className={`${geistSans.variable} ${geistMono.variable} ${archivo.variable} ${sourceSans.variable} antialiased${isAdminPreview ? 'pt-10' : ''}`}
             >
                 <ThemeInit />
                 {maintenanceMode && !isAdminPreview ? (
