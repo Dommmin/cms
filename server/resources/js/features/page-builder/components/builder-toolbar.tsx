@@ -9,9 +9,7 @@ import {
     ArrowLeft,
     BookmarkPlus,
     Eye,
-    LayoutDashboard,
     LayoutTemplate,
-    List,
     Plus,
     Radio,
     Save,
@@ -59,8 +57,6 @@ export function BuilderToolbar({
     onReject,
     onPublish,
     isPublishing,
-    viewMode = 'cards',
-    onViewModeChange,
     editorMode = 'advanced',
     onEditorModeChange,
 }: BuilderToolbarProps) {
@@ -145,31 +141,6 @@ export function BuilderToolbar({
                         <Plus className="mr-2 h-4 w-4" />
                         {__('builder.add_section', 'Add Section')}
                     </Button>
-
-                    <div className="flex rounded-md border">
-                        <Button
-                            onClick={() => onViewModeChange?.('cards')}
-                            variant={viewMode === 'cards' ? 'default' : 'ghost'}
-                            size="sm"
-                            className="rounded-r-none"
-                            title={__('builder.cards_view', 'Card view')}
-                        >
-                            <List className="mr-1 h-4 w-4" />
-                            {__('builder.cards', 'Cards')}
-                        </Button>
-                        <Button
-                            onClick={() => onViewModeChange?.('canvas')}
-                            variant={
-                                viewMode === 'canvas' ? 'default' : 'ghost'
-                            }
-                            size="sm"
-                            className="rounded-l-none"
-                            title={__('builder.canvas_view', 'Canvas view')}
-                        >
-                            <LayoutDashboard className="mr-1 h-4 w-4" />
-                            {__('builder.canvas', 'Canvas')}
-                        </Button>
-                    </div>
 
                     <div className="flex rounded-md border">
                         <Button

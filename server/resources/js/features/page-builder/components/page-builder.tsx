@@ -25,7 +25,6 @@ import { useBuilderState } from '../hooks/use-builder-state';
 import { analyzePageHealth } from '../page-health';
 import type { EditorMode } from '../types';
 import { BuilderToolbar } from './builder-toolbar';
-import { CanvasView } from './canvas-view';
 import type { PageBuilderProps } from './page-builder.types';
 import { PageHealthPanel } from './page-health-panel';
 import { PageInspector } from './page-inspector';
@@ -78,7 +77,6 @@ export function PageBuilder({
         insertTemplateSections,
         addBlock,
         updateBlock,
-        updateBlockConfigurationField,
         deleteBlock,
         moveBlock,
         duplicateBlock,
@@ -89,9 +87,7 @@ export function PageBuilder({
     const [templatesOpen, setTemplatesOpen] = useState(false);
     const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
     const [activeBlockId, setActiveBlockId] = useState<string | null>(null);
-    const [viewMode, setViewMode] = useState<'cards' | 'canvas'>('cards');
     const [editorMode, setEditorMode] = useState<EditorMode>('simple');
-    const [inspectorOpen, setInspectorOpen] = useState(false);
 
     useEffect(() => {
         onChange?.(sections);
@@ -121,6 +117,24 @@ export function PageBuilder({
     const handleSave = useCallback(async () => {
         await onSave(sections);
     }, [onSave, sections]);
+
+    const handlePreviewBlockSelect = useCallback(
+        (blockId: number) => {
+            for (const section of sections) {
+                const block = section.blocks.find((b) => b.id === blockId);
+                if (block) {
+                    setActiveSectionId(
+                        section.client_id ?? `section-${section.id}`,
+                    );
+                    setActiveBlockId(block.client_id ?? `block-${block.id}`);
+                    return;
+                }
+            }
+            // Block has no server id yet (added since the last save/reload) — nothing to
+            // select. The click in the preview iframe is a harmless no-op in that case.
+        },
+        [sections],
+    );
 
     useEffect(() => {
         function handleKeyDown(e: KeyboardEvent) {
@@ -176,7 +190,6 @@ export function PageBuilder({
             }
             if (e.key === 'Escape') {
                 setActiveBlockId(null);
-                setInspectorOpen(false);
             }
         }
         window.addEventListener('keydown', handleKeyDown);
@@ -253,7 +266,6 @@ export function PageBuilder({
 
         setActiveSectionId(section.client_id);
         setActiveBlockId(block.client_id);
-        setInspectorOpen(true);
 
         if (!expandedSections.has(section.client_id)) {
             toggleSection(section.client_id);
@@ -265,30 +277,9 @@ export function PageBuilder({
         scrollToBuilderItem('block', block.client_id);
     };
 
-    const handleEditBlock = (_sectionIndex: number, _blockIndex: number) => {
-        setInspectorOpen(true);
-    };
-
     const handleEditorModeChange = useCallback((mode: EditorMode) => {
         setEditorMode(mode);
     }, []);
-
-    const handleInlineEdit = useCallback(
-        (
-            sectionIndex: number,
-            blockIndex: number,
-            field: string,
-            value: string,
-        ) => {
-            updateBlockConfigurationField(
-                sectionIndex,
-                blockIndex,
-                field,
-                value,
-            );
-        },
-        [updateBlockConfigurationField],
-    );
 
     const handleToggleSectionVisibility = (sectionIndex: number) => {
         const section = sections[sectionIndex];
@@ -355,8 +346,6 @@ export function PageBuilder({
                 onReject={onReject ?? (() => {})}
                 onPublish={onPublish ?? (() => {})}
                 isPublishing={isPublishing}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
                 editorMode={editorMode}
                 onEditorModeChange={handleEditorModeChange}
             />
@@ -441,213 +430,144 @@ export function PageBuilder({
                     onDuplicateBlock={duplicateBlock}
                 />
 
-                {viewMode === 'canvas' ? (
-                    <CanvasView
-                        sections={sections}
-                        activeSectionId={activeSectionId}
-                        activeBlockId={activeBlockId}
-                        onSelectSection={handleSelectSection}
-                        onSelectBlock={handleSelectBlock}
-                        onEditBlock={handleEditBlock}
-                        onInlineEdit={handleInlineEdit}
-                        availableSections={data.available_sections}
-                    />
-                ) : (
-                    <div className="min-w-0">
-                        {sections.length === 0 ? (
-                            <div className="rounded-lg border border-dashed bg-background p-16 text-center">
-                                <h3 className="mb-2 text-lg font-semibold">
-                                    {__(
-                                        'builder.no_sections_yet',
-                                        'No sections yet',
-                                    )}
-                                </h3>
-                                <p className="mb-6 text-sm text-muted-foreground">
-                                    {__(
-                                        'builder.no_sections_hint',
-                                        'Get started by adding a section or choose a template',
-                                    )}
-                                </p>
-                                <div className="flex items-center justify-center gap-3">
-                                    <button
-                                        onClick={() =>
-                                            addSection(firstSectionType)
-                                        }
-                                        className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
-                                    >
-                                        {__(
-                                            'builder.add_section',
-                                            'Add Section',
-                                        )}
-                                    </button>
-                                    <button
-                                        onClick={() => setTemplatesOpen(true)}
-                                        className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent"
-                                    >
-                                        {__(
-                                            'builder.from_template',
-                                            'From Template',
-                                        )}
-                                    </button>
-                                </div>
-                            </div>
-                        ) : (
-                            <DndContext
-                                sensors={sensors}
-                                collisionDetection={closestCenter}
-                                onDragEnd={handleSectionDragEnd}
-                            >
-                                <SortableContext
-                                    items={sectionIds}
-                                    strategy={verticalListSortingStrategy}
+                <div className="min-w-0">
+                    {sections.length === 0 ? (
+                        <div className="rounded-lg border border-dashed bg-background p-16 text-center">
+                            <h3 className="mb-2 text-lg font-semibold">
+                                {__(
+                                    'builder.no_sections_yet',
+                                    'No sections yet',
+                                )}
+                            </h3>
+                            <p className="mb-6 text-sm text-muted-foreground">
+                                {__(
+                                    'builder.no_sections_hint',
+                                    'Get started by adding a section or choose a template',
+                                )}
+                            </p>
+                            <div className="flex items-center justify-center gap-3">
+                                <button
+                                    onClick={() => addSection(firstSectionType)}
+                                    className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
                                 >
-                                    <div className="space-y-4">
-                                        {sections.map((section, index) => (
-                                            <SortableSection
-                                                key={section.client_id}
-                                                section={section}
-                                                index={index}
-                                                pageId={data.page.id}
-                                                isExpanded={expandedSections.has(
+                                    {__('builder.add_section', 'Add Section')}
+                                </button>
+                                <button
+                                    onClick={() => setTemplatesOpen(true)}
+                                    className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent"
+                                >
+                                    {__(
+                                        'builder.from_template',
+                                        'From Template',
+                                    )}
+                                </button>
+                            </div>
+                        </div>
+                    ) : (
+                        <DndContext
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={handleSectionDragEnd}
+                        >
+                            <SortableContext
+                                items={sectionIds}
+                                strategy={verticalListSortingStrategy}
+                            >
+                                <div className="space-y-4">
+                                    {sections.map((section, index) => (
+                                        <SortableSection
+                                            key={section.client_id}
+                                            section={section}
+                                            index={index}
+                                            pageId={data.page.id}
+                                            isExpanded={expandedSections.has(
+                                                section.client_id ?? '',
+                                            )}
+                                            isSelected={
+                                                activeSectionId ===
+                                                    section.client_id &&
+                                                !activeBlockId
+                                            }
+                                            activeBlockId={activeBlockId}
+                                            expandedBlocks={expandedBlocks}
+                                            availableSections={
+                                                data.available_sections
+                                            }
+                                            availableBlockTypes={
+                                                data.available_block_relations
+                                            }
+                                            editorMode={editorMode}
+                                            onToggle={() =>
+                                                toggleSection(
                                                     section.client_id ?? '',
-                                                )}
-                                                isSelected={
-                                                    activeSectionId ===
-                                                        section.client_id &&
-                                                    !activeBlockId
-                                                }
-                                                activeBlockId={activeBlockId}
-                                                expandedBlocks={expandedBlocks}
-                                                availableSections={
-                                                    data.available_sections
-                                                }
-                                                availableBlockTypes={
-                                                    data.available_block_relations
-                                                }
-                                                editorMode={editorMode}
-                                                onToggle={() =>
-                                                    toggleSection(
-                                                        section.client_id ?? '',
-                                                    )
-                                                }
-                                                onDelete={() =>
-                                                    deleteSection(index)
-                                                }
-                                                onSelect={() =>
-                                                    handleSelectSection(index)
-                                                }
-                                                onUpdate={(patch) =>
-                                                    updateSection(index, patch)
-                                                }
-                                                onAddBlock={(type) =>
-                                                    addBlock(index, { type })
-                                                }
-                                                onAddReusableBlock={(block) =>
-                                                    addBlock(index, {
-                                                        type: block.type,
-                                                        configuration:
-                                                            block.configuration,
-                                                        relations:
-                                                            block.relations_config ??
-                                                            [],
-                                                        reusable_block_id:
-                                                            block.id,
-                                                        reusable_block_name:
-                                                            block.name,
-                                                    })
-                                                }
-                                                onPasteBlock={(patch) =>
-                                                    addBlock(index, patch)
-                                                }
-                                                onUpdateBlock={(
+                                                )
+                                            }
+                                            onDelete={() =>
+                                                deleteSection(index)
+                                            }
+                                            onSelect={() =>
+                                                handleSelectSection(index)
+                                            }
+                                            onUpdate={(patch) =>
+                                                updateSection(index, patch)
+                                            }
+                                            onAddBlock={(type) =>
+                                                addBlock(index, { type })
+                                            }
+                                            onAddReusableBlock={(block) =>
+                                                addBlock(index, {
+                                                    type: block.type,
+                                                    configuration:
+                                                        block.configuration,
+                                                    relations:
+                                                        block.relations_config ??
+                                                        [],
+                                                    reusable_block_id: block.id,
+                                                    reusable_block_name:
+                                                        block.name,
+                                                })
+                                            }
+                                            onPasteBlock={(patch) =>
+                                                addBlock(index, patch)
+                                            }
+                                            onUpdateBlock={(
+                                                blockIndex,
+                                                patch,
+                                            ) =>
+                                                updateBlock(
+                                                    index,
                                                     blockIndex,
                                                     patch,
-                                                ) =>
-                                                    updateBlock(
-                                                        index,
-                                                        blockIndex,
-                                                        patch,
-                                                    )
-                                                }
-                                                onDeleteBlock={(blockIndex) =>
-                                                    deleteBlock(
-                                                        index,
-                                                        blockIndex,
-                                                    )
-                                                }
-                                                onMoveBlock={(oldIdx, newIdx) =>
-                                                    moveBlock(
-                                                        index,
-                                                        oldIdx,
-                                                        newIdx,
-                                                    )
-                                                }
-                                                onToggleBlock={(blockIndex) =>
-                                                    toggleBlock(
-                                                        section.blocks[
-                                                            blockIndex
-                                                        ]?.client_id ?? '',
-                                                    )
-                                                }
-                                                onSelectBlock={(blockIndex) =>
-                                                    handleSelectBlock(
-                                                        index,
-                                                        blockIndex,
-                                                    )
-                                                }
-                                            />
-                                        ))}
-                                    </div>
-                                </SortableContext>
-                            </DndContext>
-                        )}
-                    </div>
-                )}
+                                                )
+                                            }
+                                            onDeleteBlock={(blockIndex) =>
+                                                deleteBlock(index, blockIndex)
+                                            }
+                                            onMoveBlock={(oldIdx, newIdx) =>
+                                                moveBlock(index, oldIdx, newIdx)
+                                            }
+                                            onToggleBlock={(blockIndex) =>
+                                                toggleBlock(
+                                                    section.blocks[blockIndex]
+                                                        ?.client_id ?? '',
+                                                )
+                                            }
+                                            onSelectBlock={(blockIndex) =>
+                                                handleSelectBlock(
+                                                    index,
+                                                    blockIndex,
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            </SortableContext>
+                        </DndContext>
+                    )}
+                </div>
 
-                {viewMode === 'cards' ? (
-                    <ResponsivePreviewPanel
-                        inspector={
-                            <PageInspector
-                                section={activeSection}
-                                sectionIndex={
-                                    activeSectionIndex >= 0
-                                        ? activeSectionIndex
-                                        : null
-                                }
-                                block={activeBlock}
-                                blockIndex={
-                                    activeBlockIndex >= 0
-                                        ? activeBlockIndex
-                                        : null
-                                }
-                                availableSections={data.available_sections}
-                                availableBlockTypes={
-                                    data.available_block_relations
-                                }
-                                onUpdateSection={updateSection}
-                                onUpdateBlock={updateBlock}
-                                editorMode={editorMode}
-                                onClose={() => {
-                                    setActiveSectionId(null);
-                                    setActiveBlockId(null);
-                                }}
-                            />
-                        }
-                        health={
-                            <PageHealthPanel
-                                issues={pageHealth.issues}
-                                summary={pageHealth.summary}
-                            />
-                        }
-                        previewUrl={previewUrl}
-                        isRefreshing={isPreviewRefreshing}
-                        isStale={isPreviewStale}
-                        updatedAt={previewUpdatedAt}
-                        onRefresh={onRefreshPreview ?? onPreview}
-                        onOpenPreview={onPreview}
-                    />
-                ) : inspectorOpen && (activeSection || activeBlock) ? (
-                    <div className="min-w-0 lg:max-w-[30rem] lg:min-w-[22rem]">
+                <ResponsivePreviewPanel
+                    inspector={
                         <PageInspector
                             section={activeSection}
                             sectionIndex={
@@ -664,10 +584,26 @@ export function PageBuilder({
                             onUpdateSection={updateSection}
                             onUpdateBlock={updateBlock}
                             editorMode={editorMode}
-                            onClose={() => setInspectorOpen(false)}
+                            onClose={() => {
+                                setActiveSectionId(null);
+                                setActiveBlockId(null);
+                            }}
                         />
-                    </div>
-                ) : null}
+                    }
+                    health={
+                        <PageHealthPanel
+                            issues={pageHealth.issues}
+                            summary={pageHealth.summary}
+                        />
+                    }
+                    previewUrl={previewUrl}
+                    isRefreshing={isPreviewRefreshing}
+                    isStale={isPreviewStale}
+                    updatedAt={previewUpdatedAt}
+                    onRefresh={onRefreshPreview ?? onPreview}
+                    onOpenPreview={onPreview}
+                    onBlockSelect={handlePreviewBlockSelect}
+                />
             </div>
 
             <SectionTemplatesDialog

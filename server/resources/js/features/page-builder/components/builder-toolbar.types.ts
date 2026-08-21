@@ -39,8 +39,6 @@ export type BuilderToolbarProps = {
     onReject: (note: string) => void;
     onPublish: () => void;
     isPublishing: boolean;
-    viewMode?: 'cards' | 'canvas';
-    onViewModeChange?: (mode: 'cards' | 'canvas') => void;
     editorMode?: EditorMode;
     onEditorModeChange?: (mode: EditorMode) => void;
 };
