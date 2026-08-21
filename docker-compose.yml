@@ -83,7 +83,6 @@ services:
     init: true
     user: "${UID:-1000}:${GID:-1000}"
     working_dir: /var/www/client
-    platform: linux/arm64
     volumes:
       - ./client:/var/www/client:cached
       - ./server/scripts:/var/www/server-scripts:ro
