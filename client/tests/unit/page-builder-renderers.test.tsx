@@ -404,6 +404,20 @@ describe('page builder section renderer', () => {
         expect(html).toContain('custom-block');
     });
 
+    it('marks each block with a stable data-block-id for the builder preview click handler', () => {
+        const html = renderToStaticMarkup(
+            <SectionRenderer
+                section={makeSection({
+                    blocks: [makeBlock('rich_text')],
+                })}
+                isBuilderPreview
+            />,
+        );
+
+        const blockId = makeBlock('rich_text').id;
+        expect(html).toContain(`data-block-id="${blockId}"`);
+    });
+
     it('renders a stable placeholder before a lazy section becomes visible', () => {
         const html = renderToStaticMarkup(
             <SectionLazyWrapper
