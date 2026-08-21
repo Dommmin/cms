@@ -31,6 +31,7 @@ function SectionContent({
     isPreview,
     pageId,
     adminBaseUrl,
+    isBuilderPreview,
 }: SectionRendererProps) {
     const variant = section.variant ?? 'light';
     const layout = section.layout ?? 'contained';
@@ -55,6 +56,18 @@ function SectionContent({
         'data-section-id': section.id,
     };
 
+    const handleBlockClick = isBuilderPreview
+        ? (blockId: number) => {
+              if (typeof window === 'undefined' || window.parent === window) {
+                  return;
+              }
+              window.parent.postMessage(
+                  { type: 'pb:block-click', blockId },
+                  '*',
+              );
+          }
+        : undefined;
+
     const inner = (
         <div className={containerClass}>
             {activeBlocks.map((block) =>
@@ -65,6 +78,12 @@ function SectionContent({
                         id={
                             (block.configuration._custom_id as string) ||
                             undefined
+                        }
+                        data-block-id={block.id}
+                        onClick={
+                            handleBlockClick
+                                ? () => handleBlockClick(block.id)
+                                : undefined
                         }
                     >
                         <BlockErrorBoundary blockName={block.type}>
@@ -82,6 +101,12 @@ function SectionContent({
                         id={
                             (block.configuration._custom_id as string) ||
                             undefined
+                        }
+                        data-block-id={block.id}
+                        onClick={
+                            handleBlockClick
+                                ? () => handleBlockClick(block.id)
+                                : undefined
                         }
                         data-animation={
                             ((

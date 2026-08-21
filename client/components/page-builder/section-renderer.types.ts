@@ -5,4 +5,5 @@ export interface SectionRendererProps {
     isPreview?: boolean;
     pageId?: number;
     adminBaseUrl?: string;
+    isBuilderPreview?: boolean;
 }

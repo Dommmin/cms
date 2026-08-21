@@ -21,8 +21,9 @@ export async function PageRenderer({
     page,
     searchParams,
     locale,
+    isBuilderPreview = false,
 }: PageRendererProps) {
-    if (!page.is_published) {
+    if (!page.is_published && !isBuilderPreview) {
         return null;
     }
 
@@ -58,6 +59,7 @@ export async function PageRenderer({
                     isPreview={isPreview}
                     pageId={page.id}
                     adminBaseUrl={adminBaseUrl}
+                    isBuilderPreview={isBuilderPreview}
                 />
             ))}
         </main>

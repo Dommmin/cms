@@ -298,6 +298,7 @@ function PageContent({
                 page={page}
                 searchParams={searchParams}
                 locale={locale}
+                isBuilderPreview={isPreview}
             />
         </>
     );
