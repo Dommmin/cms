@@ -26,6 +26,7 @@ import type { BuilderPageProps, PendingNavigation } from './builder.types';
 
 const AUTO_SAVE_DEBOUNCE_MS = 5_000;
 const AUTO_SAVE_MAX_WAIT_MS = 60_000;
+const DRAFT_PREVIEW_DEBOUNCE_MS = 1_200;
 
 export default function BuilderPage({
     page,
@@ -69,8 +70,13 @@ export default function BuilderPage({
         null,
     );
     const autoSaveAbortRef = useRef<AbortController | null>(null);
+    const draftPreviewDebounceRef = useRef<ReturnType<
+        typeof setTimeout
+    > | null>(null);
+    const draftPreviewAbortRef = useRef<AbortController | null>(null);
     const allowNavigationRef = useRef(false);
     const isFirstRender = useRef(true);
+    const isFirstDraftPreviewRender = useRef(true);
     const localSectionsRef = useRef(localSections);
     const pageVersionRef = useRef(pageVersion);
     localSectionsRef.current = localSections;
@@ -126,6 +132,40 @@ export default function BuilderPage({
         },
         [page.id, __],
     );
+
+    // Renders the iframe preview from the current in-memory editor state, without saving
+    // anything — so the preview stays live while typing even though autosave now only ever
+    // persists a draft (or nothing at all) for a published page.
+    const refreshDraftPreview = useCallback(() => {
+        draftPreviewAbortRef.current?.abort();
+        const controller = new AbortController();
+        draftPreviewAbortRef.current = controller;
+
+        setIsPreviewRefreshing(true);
+        axios
+            .post(
+                PageBuilderController.previewDraft.url(page.id),
+                { snapshot: { sections: localSectionsRef.current } },
+                { signal: controller.signal },
+            )
+            .then((res) => {
+                const data = res.data as { url?: string };
+                if (data.url) {
+                    setPreviewUrl(data.url);
+                    setPreviewUpdatedAt(new Date());
+                }
+            })
+            .catch((err) => {
+                // Silent — the iframe just keeps showing the last successful preview.
+                if (axios.isCancel(err)) return;
+            })
+            .finally(() => {
+                if (draftPreviewAbortRef.current === controller) {
+                    draftPreviewAbortRef.current = null;
+                    setIsPreviewRefreshing(false);
+                }
+            });
+    }, [page.id]);
 
     const breadcrumbs: BreadcrumbItem[] = [
         {
@@ -185,6 +225,36 @@ export default function BuilderPage({
         }
         setHasUnsavedChanges(true);
     }, [localSections]);
+
+    // Keep the iframe preview current from local state as the editor types, independent of
+    // (and faster than) the autosave debounce.
+    useEffect(() => {
+        if (isFirstDraftPreviewRender.current) {
+            isFirstDraftPreviewRender.current = false;
+            return;
+        }
+
+        if (draftPreviewDebounceRef.current) {
+            clearTimeout(draftPreviewDebounceRef.current);
+        }
+        draftPreviewDebounceRef.current = setTimeout(() => {
+            refreshDraftPreview();
+        }, DRAFT_PREVIEW_DEBOUNCE_MS);
+
+        return () => {
+            if (draftPreviewDebounceRef.current) {
+                clearTimeout(draftPreviewDebounceRef.current);
+            }
+        };
+    }, [localSections, refreshDraftPreview]);
+
+    useEffect(
+        () => () => {
+            draftPreviewAbortRef.current?.abort();
+            draftPreviewAbortRef.current = null;
+        },
+        [],
+    );
 
     const clearAutoSaveTimers = () => {
         if (autoSaveDebounceRef.current) {

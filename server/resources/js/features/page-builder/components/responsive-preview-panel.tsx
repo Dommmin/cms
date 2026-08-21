@@ -7,7 +7,7 @@ import {
     Smartphone,
     Tablet,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useTranslation } from '@/hooks/use-translation';
@@ -57,10 +57,34 @@ export function ResponsivePreviewPanel({
     updatedAt = null,
     onRefresh,
     onOpenPreview,
+    onBlockSelect,
 }: ResponsivePreviewPanelProps) {
     const __ = useTranslation();
     const [device, setDevice] = useState<PreviewDevice>('desktop');
     const [isFullscreen, setIsFullscreen] = useState(false);
+
+    // Blocks in the preview iframe post a message on click; only accept it from the
+    // storefront origin the current preview URL points at.
+    useEffect(() => {
+        if (!previewUrl || !onBlockSelect) return;
+
+        const expectedOrigin = new URL(previewUrl).origin;
+
+        function handleMessage(event: MessageEvent) {
+            if (event.origin !== expectedOrigin) return;
+
+            const data = event.data as { type?: string; blockId?: number };
+            if (
+                data?.type === 'pb:block-click' &&
+                typeof data.blockId === 'number'
+            ) {
+                onBlockSelect?.(data.blockId);
+            }
+        }
+
+        window.addEventListener('message', handleMessage);
+        return () => window.removeEventListener('message', handleMessage);
+    }, [previewUrl, onBlockSelect]);
     const activeDevice =
         DEVICE_OPTIONS.find((option) => option.value === device) ??
         DEVICE_OPTIONS[0];

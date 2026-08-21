@@ -19,4 +19,5 @@ export type ResponsivePreviewPanelProps = {
     updatedAt?: Date | null;
     onRefresh: () => void;
     onOpenPreview: () => void;
+    onBlockSelect?: (blockId: number) => void;
 };
