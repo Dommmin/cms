@@ -106,11 +106,21 @@ class PageBuilderController extends Controller
     public function previewUrl(Page $page): JsonResponse
     {
         $token = $this->pagePreviewService->createToken($page, null, null, 30);
-        $frontendUrl = mb_rtrim(config('app.frontend_url', 'http://localhost:3000'), '/');
 
-        return response()->json([
-            'url' => $frontendUrl.'/api/preview?token='.$token.'&slug='.urlencode($page->slug),
-        ]);
+        return response()->json(['url' => $this->buildPreviewUrl($page, $token)]);
+    }
+
+    /**
+     * Cache the current (possibly unsaved) builder state for preview, without writing it to
+     * the page. Lets the iframe preview reflect in-progress edits between autosaves.
+     */
+    public function previewDraft(UpdatePageBuilderRequest $request, int $page): JsonResponse
+    {
+        $pageModel = Page::query()->findOrFail($page);
+
+        $token = $this->pagePreviewService->cacheDraftSnapshot($pageModel, $request->input('snapshot'), 30);
+
+        return response()->json(['url' => $this->buildPreviewUrl($pageModel, $token)]);
     }
 
     public function update(UpdatePageBuilderRequest $request, int $page): RedirectResponse|JsonResponse
@@ -346,6 +356,13 @@ class PageBuilderController extends Controller
         );
 
         return back()->with('success', 'Page imported successfully.');
+    }
+
+    private function buildPreviewUrl(Page $page, string $token): string
+    {
+        $frontendUrl = mb_rtrim(config('app.frontend_url', 'http://localhost:3000'), '/');
+
+        return $frontendUrl.'/api/preview?token='.$token.'&slug='.urlencode($page->slug);
     }
 
     /**

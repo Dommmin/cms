@@ -42,9 +42,25 @@ class PageController extends ApiController
         $segments = array_values(array_filter(explode('/', $slug), fn (string $s): bool => $s !== ''));
 
         if ($request->filled('preview_token')) {
-            $previewToken = resolve(PagePreviewService::class)->findValidToken(
-                (string) $request->input('preview_token')
-            );
+            $previewService = resolve(PagePreviewService::class);
+            $token = (string) $request->input('preview_token');
+
+            $cachedDraft = $previewService->findCachedDraft($token);
+            if ($cachedDraft !== null) {
+                $page = Page::query()->findOrFail($cachedDraft['page_id']);
+                $page->load(['metafields', 'theme']);
+
+                // In-progress editor state that was never persisted — hydrate straight from
+                // the cached snapshot rather than pages.builder_snapshot.
+                $page->setAttribute('builder_snapshot', $cachedDraft['snapshot']);
+                resolve(PageDraftHydrator::class)->hydrate($page);
+
+                $this->bindPageRenderContext($page, $segments);
+
+                return $this->ok(new PageResource($page));
+            }
+
+            $previewToken = $previewService->findValidToken($token);
             if ($previewToken instanceof PagePreviewToken) {
                 $page = Page::query()->findOrFail($previewToken->page_id);
                 $page->load(['metafields', 'theme']);

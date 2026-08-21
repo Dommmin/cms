@@ -47,7 +47,9 @@ class UpdatePageBuilderRequest extends FormRequest
 
             try {
                 $snapshotValidator = resolve(PageBuilderSnapshotValidator::class);
-                $snapshot = $this->routeIs('admin.cms.pages.builder.autosave')
+                $isDraftPreview = $this->routeIs('admin.cms.pages.builder.autosave')
+                    || $this->routeIs('admin.cms.pages.builder.preview-draft');
+                $snapshot = $isDraftPreview
                     ? $snapshotValidator->validateDraftAndSanitize($this->input('snapshot'), user: $this->user())
                     : $snapshotValidator->validateAndSanitize($this->input('snapshot'), user: $this->user());
             } catch (ValidationException $validationException) {
