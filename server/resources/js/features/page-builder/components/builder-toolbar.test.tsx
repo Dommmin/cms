@@ -53,7 +53,6 @@ const baseProps: React.ComponentProps<typeof BuilderToolbar> = {
     onReject: vi.fn(),
     onPublish: vi.fn(),
     isPublishing: false,
-    viewMode: 'cards',
     editorMode: 'advanced',
 };
 
