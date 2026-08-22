@@ -89,3 +89,45 @@ RUN mkdir -p \
 EXPOSE 80
 
 ENTRYPOINT ["/usr/local/bin/start.sh"]
+
+# =============================================================================
+# Stage 4: Production image — FrankenPHP (Octane), built with --target
+# production-octane. Not the default target — `docker build .` still produces
+# the FPM image above, so nothing downstream breaks until it opts in.
+# Rollback: redeploy the previous (FPM) image tag — see docs/octane-migration-plan.md D7.
+# =============================================================================
+FROM dommin/php-8.5-frankenphp-alpine:latest AS production-octane
+
+WORKDIR /var/www/html
+
+# Copy application source
+COPY server/ .
+
+# Copy compiled vendor + built assets from previous stages
+COPY --from=vendor /app/vendor ./vendor
+COPY --from=assets /app/public/build ./public/build
+
+# PHP config — same file as the FPM image; php_admin_value directives from
+# .docker/php/www.conf (disable_functions, memory_limit, ...) are FPM-only and
+# silently ignored by FrankenPHP, so php.prod.ini is the single source of
+# truth for both runtimes (see .docker/php/php.prod.ini for the D4 fix-up).
+COPY .docker/php/php.prod.ini /usr/local/etc/php/conf.d/app.ini
+
+COPY .docker/caddy/Caddyfile /etc/caddy/Caddyfile
+COPY .docker/caddy/start.sh /usr/local/bin/start.sh
+RUN chmod +x /usr/local/bin/start.sh
+
+# Storage & cache dirs with correct permissions (same www-data uid/gid as the
+# FPM image — see server/Dockerfile stage `production`)
+RUN mkdir -p \
+        storage/framework/sessions \
+        storage/framework/views \
+        storage/framework/cache \
+        storage/logs \
+        bootstrap/cache \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage bootstrap/cache
+
+EXPOSE 80
+
+ENTRYPOINT ["/usr/local/bin/start.sh"]
