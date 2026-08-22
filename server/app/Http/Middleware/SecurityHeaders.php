@@ -16,12 +16,11 @@ class SecurityHeaders
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (! Vite::cspNonce()) {
-            $nonce = bin2hex(random_bytes(16));
-            Vite::useCspNonce($nonce);
-        } else {
-            $nonce = Vite::cspNonce();
-        }
+        // Always generate a fresh nonce per request — under Octane, Vite::cspNonce()
+        // is a static that survives across requests within the same worker, so
+        // reusing it here would leak one worker's nonce to every subsequent request.
+        $nonce = bin2hex(random_bytes(16));
+        Vite::useCspNonce($nonce);
 
         /** @var Response $response */
         $response = $next($request);
