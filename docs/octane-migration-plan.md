@@ -139,29 +139,29 @@ Uwaga: `.docker/php/php.prod.ini:8-9` już definiuje `upload_max_filesize = 64M`
 
 **To jest warunek konieczny akceptacji planu.** Rollback musi być możliwy bez rebuilda obrazu i bez rewertu commitów.
 
-**Mechanizm: dwa `ENTRYPOINT`-y w jednym obrazie, wybierane zmienną środowiskową.**
+**⚠️ AKTUALIZACJA (Etap 3, implementacja):** literalny wariant "jeden obraz, oba runtime'y, przełącznik `APP_RUNTIME`" okazał się niewykonalny bez znaczącego ryzyka. `frankenphp` w `dommin/php-8.5-frankenphp-alpine` jest dynamicznie zlinkowany z `libphp.so` i ~15 innymi bibliotekami specyficznymi dla TEGO builda PHP (`ldd /usr/local/bin/frankenphp` to potwierdza) — nie da się go czysto dołożyć do obrazu `dommin/php-8.5-fpm-alpine` bez przeciągnięcia całego zestawu współdzielonych bibliotek i ryzyka kolizji z istniejącą instalacją PHP dla FPM.
+
+**Zaimplementowany mechanizm: dwa cele budowania (`--target`) w jednym `server/Dockerfile`, nie jeden obraz z przełącznikiem w runtime.**
 
 ```
-server/Dockerfile (stage production)
-  ├─ instaluje: frankenphp + nginx + php-fpm + supervisord   ← OBA runtime'y
-  ├─ COPY .docker/caddy/Caddyfile
-  ├─ COPY .docker/nginx/conf.d/prod.conf      (zostaje!)
-  ├─ COPY .docker/php/supervisord.prod.conf   (zostaje!)
-  └─ ENTRYPOINT start.prod.sh
-                  └─ case "${APP_RUNTIME:-fpm}" in
-                       octane) exec php artisan octane:start --server=frankenphp … ;;
-                       fpm)    exec supervisord -c /etc/supervisor/supervisord.conf ;;
-                     esac
+server/Dockerfile
+  ├─ stage `production`         (bez zmian) — FROM dommin/php-8.5-fpm-alpine, nginx+FPM+supervisord
+  └─ stage `production-octane`  (nowy)      — FROM dommin/php-8.5-frankenphp-alpine
+                                               COPY .docker/caddy/Caddyfile
+                                               COPY .docker/caddy/start.sh → octane:start --workers=auto --max-requests=N
 ```
+
+`docker build -f server/Dockerfile .` bez `--target` nadal buduje dzisiejszy obraz FPM — zero zmian dla istniejącego pipeline'u, dopóki CI świadomie nie zacznie budować też `--target production-octane`.
 
 | Warstwa | Przełącznik rollbacku | Czas |
 |---------|----------------------|------|
-| **Docker Compose (dev)** | Profile: `docker compose --profile fpm up` vs `--profile octane up`. Usługa `nginx` (`docker-compose.yml:103-120`) dostaje `profiles: [fpm]`, nowa usługa `frankenphp` dostaje `profiles: [octane]`. | sekundy |
-| **Kubernetes (prod)** | `APP_RUNTIME=octane` → `APP_RUNTIME=fpm` w Secrecie `{APP}-server-env` (czyli w GitHub Variable `PROD_ENV`, `deploy.yml:592`) + `kubectl rollout restart` | ~2 min |
-| **Awaryjnie (bez CI)** | `kubectl -n <ns> set env deployment/{APP}-server APP_RUNTIME=fpm` | ~60 s |
-| **Ostateczność** | `kubectl rollout undo deployment/{APP}-server` — poprzedni obraz nadal ma tylko FPM | ~60 s |
+| **Docker Compose (dev)** | `docker-compose.octane.yml` nadpisuje usługę `php` w miejscu (ten sam serwis, inny `build.dockerfile`) zamiast dodawać równoległą usługę — `docker compose exec php ...` w Makefile działa niezmienione niezależnie od trybu. `make up` → FrankenPHP, `make up-fpm` → nginx/FPM. | sekundy |
+| **Kubernetes (prod)** | Podmiana taga obrazu w Secrecie `{APP}-server-env` / manifeście deploymentu (osobny obraz zbudowany z `--target production-octane` vs `--target production`) + `kubectl rollout restart` | ~2 min |
+| **Ostateczność** | `kubectl rollout undo deployment/{APP}-server` — poprzedni obraz to zawsze osobny, znany tag | ~60 s |
 
-**Koszt:** obraz produkcyjny zawiera oba runtime'y przez czas trwania migracji (~+40 MB, nginx alpine). **Akceptowalne.** Usuwamy nginx/supervisord dopiero w Etapie 8, po 2 tygodniach stabilnej pracy.
+**Koszt:** brak przełącznika w runtime bez rebuildu — rollback wymaga podmiany taga obrazu (CI/CD), nie samej zmiennej środowiskowej. Zaakceptowane świadomie: i tak nie mamy dziś środowiska, na którym dałoby się bezpiecznie przetestować wariant "oba runtime'y w jednym obrazie", więc prostszy, dobrze wspierany wzorzec Dockerowy (multi-target build) jest niższym ryzykiem niż nieprzetestowany hack z linkowaniem bibliotek.
+
+**Zysk uboczny:** oba obrazy budują się niezależnie (zweryfikowane lokalnie: `production` 237 MB, `production-octane` 269 MB, +32 MB — w granicach kryterium akceptacji Etapu 3 poniżej), więc `production-octane` nigdy nie zaśmieca obrazu FPM martwym kodem i odwrotnie.
 
 **Warunki automatycznego rollbacku (definiowane przed Etapem 6):**
 - p95 latency `/api/v1/products` > 2× baseline przez 5 min
@@ -300,7 +300,7 @@ Dodatkowo: `Admin/OnboardingWizardController.php:342-343` czyści tylko 2 z 4 kl
    - `memory_limit = 512M` ← `www.conf:26`
    - `max_input_time = 300` ← `www.conf:32`
    - `session.gc_maxlifetime = 1440` ← `www.conf:33`
-4. `.docker/php/start.prod.sh` — `case "${APP_RUNTIME:-fpm}"` (patrz D7). **`config:cache` przed obiema gałęziami.**
+4. ~~`.docker/php/start.prod.sh` — `case "${APP_RUNTIME:-fpm}"`~~ — **zaimplementowane inaczej, patrz D7 (aktualizacja):** osobny `.docker/caddy/start.sh` w nowym `--target production-octane`, nie case w jednym skrypcie. `config:cache` przed startem w obu ścieżkach, bez zmian.
 5. `composer require laravel/octane` + `config/octane.php` z jawnym `flush`:
    ```
    flush => [
@@ -313,13 +313,14 @@ Dodatkowo: `Admin/OnboardingWizardController.php:342-343` czyści tylko 2 z 4 kl
 7. `.dockerignore` / CI bez zmian.
 
 **Kryteria akceptacji:**
-- [ ] `docker build -f server/Dockerfile .` przechodzi
-- [ ] Kontener z `APP_RUNTIME=fpm` zachowuje się **bit-w-bit** jak dziś (nginx+FPM)
-- [ ] Kontener z `APP_RUNTIME=octane` startuje i odpowiada na `/up`
-- [ ] **`php -i | grep disable_functions` w obu trybach zwraca `exec,passthru,shell_exec,system`** ← weryfikacja D4
-- [ ] `php -i | grep memory_limit` → `512M` w obu trybach
-- [ ] `/healthz` zwraca 200 bez uruchamiania PHP w obu trybach
-- [ ] Rozmiar obrazu wzrósł o < 80 MB
+- [x] `docker build -f server/Dockerfile .` przechodzi (target `production`, bez zmian) — zweryfikowane lokalnie
+- [x] `docker build -f server/Dockerfile --target production-octane .` przechodzi — zweryfikowane lokalnie
+- [ ] Kontener `production` zachowuje się **bit-w-bit** jak dziś (nginx+FPM) — niezmieniony, brak regresji z definicji
+- [ ] Kontener `production-octane` startuje i odpowiada na `/up` — **do zweryfikowania w CI, nie lokalnie** (buildy produkcyjne tylko przez GitHub/GitLab Actions)
+- [ ] **`php -i | grep disable_functions` w obu obrazach zwraca `exec,passthru,shell_exec,system`** ← weryfikacja D4, do potwierdzenia w CI
+- [ ] `php -i | grep memory_limit` → `512M` w obu obrazach
+- [ ] `/healthz` zwraca 200 bez uruchamiania PHP w obu obrazach
+- [x] Rozmiar obrazu wzrósł o < 80 MB — zmierzone: 237 MB (`production`) → 269 MB (`production-octane`), **+32 MB**
 
 **Testy:**
 - Smoke: `curl /healthz`, `/up`, `/health`, `/storage/<plik>`, `/build/<asset>` — w obu trybach identyczne kody i nagłówki `Cache-Control`
@@ -334,17 +335,17 @@ Dodatkowo: `Admin/OnboardingWizardController.php:342-343` czyści tylko 2 z 4 kl
 
 **Cel:** developerzy pracują na docelowym runtime. Produkcja bez zmian.
 
-**Zakres:**
-1. `docker-compose.yml` — usługa `nginx` (`:103-120`) dostaje `profiles: [fpm]`.
-2. Nowa usługa `frankenphp` z `profiles: [octane]`, porty `80:80` i `443:443`, `APP_RUNTIME=octane`, `--watch --workers=1 --max-requests=1`.
-3. TLS w dev: `certs/localhost.{crt,key}` → FrankenPHP (**pierwszy raz HTTPS lokalnie działa** — patrz D3).
-4. Vite (`:5173`) i HMR — bez zmian (`vite.config.ts:32-40`).
-5. `docker-compose.yml:94` — `API_URL: http://nginx/api/v1` → `http://frankenphp/api/v1` (lub alias sieciowy, żeby nie łamać profilu `fpm`).
+**Zakres (zaimplementowane — patrz D7 aktualizacja dla uzasadnienia):**
+1. ~~`docker-compose.yml` — usługa `nginx` dostaje `profiles: [fpm]`~~ — zamiast tego: `docker-compose.octane.yml`, plik nakładkowy nadpisujący usługę `php` w miejscu (`build.dockerfile`, porty 80/443, `OCTANE_SERVER=frankenphp`), a nie osobna równoległa usługa. `nginx` w bazowym `docker-compose.yml` zostaje bez zmian — po prostu nie jest uruchamiana w trybie octane.
+2. Caddyfile dev (`.docker/frankenphp/Caddyfile`) z `--watch --workers=1 --max-requests=1` w `.docker/frankenphp/supervisord.conf`.
+3. TLS w dev: `certs/localhost.{crt,key}` → FrankenPHP (**pierwszy raz HTTPS lokalnie działa** — patrz D3). ✅ zweryfikowane: `https://localhost/up` zwraca 200, TLS 1.3, HTTP/2.
+4. Vite (`:5173`) i HMR — bez zmian.
+5. `docker-compose.octane.yml` nadpisuje `API_URL` usługi `node` na `http://php/api/v1` (ta sama nazwa usługi w obu trybach — nie trzeba aliasu).
 6. `Makefile`:
-   - `up` (`:73-74`) → domyślnie profil `octane`
-   - nowy target `up-fpm` → profil `fpm` (rollback dla developera)
-   - `make check` (`:190-213`) — bez zmian
-7. `.ai/guide.md` + `docs/` — udokumentować oba tryby.
+   - `up` → domyślnie `docker compose -f docker-compose.yml -f docker-compose.octane.yml up` (FrankenPHP)
+   - nowy target `up-fpm` → bazowy `docker-compose.yml` (rollback dla developera)
+   - pozostałe targety (`shell`, `check`, `migrate`, ...) bez zmian — działają na `docker compose exec php ...` niezależnie od trybu, bo to wciąż ta sama usługa/kontener
+7. `.ai/guide.md` + `docs/` — do zrobienia.
 
 **Kryteria akceptacji:**
 - [ ] `make up && make fresh-seed` → działający CMS z danymi na FrankenPHP
