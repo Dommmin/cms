@@ -123,7 +123,7 @@ class Discount extends Model
             return false;
         }
 
-        return ! ($this->max_uses && $this->uses_count >= $this->max_uses);
+        return ! $this->max_uses || $this->uses_count < $this->max_uses;
     }
 
     /** Oblicza wartość rabatu w groszy */

@@ -91,7 +91,7 @@ final class ApiCacheHeaders
             'api/v1/addresses',
         ];
 
-        return array_any($privatePaths, fn ($privatePath): bool => str_starts_with($path, (string) $privatePath));
+        return array_any($privatePaths, fn (string $privatePath): bool => str_starts_with($path, (string) $privatePath));
     }
 
     private function resolveCacheControl(Request $request): string
