@@ -7,7 +7,6 @@ namespace App\Exports;
 use App\Models\Product;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -15,17 +14,18 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class ProductsExport implements FromQuery, ShouldAutoSize, ShouldQueue, WithHeadings, WithMapping
 {
-    public function __construct(private readonly Request $request) {}
+    /** @param  array<string, mixed>  $filters */
+    public function __construct(private readonly array $filters = []) {}
 
     public function query(): Builder
     {
         return Product::query()
             ->with(['categories', 'brand', 'defaultVariant'])
-            ->when($this->request->input('search'), function ($q, $s): void {
+            ->when($this->filters['search'] ?? null, function ($q, $s): void {
                 $q->where('name', 'like', sprintf('%%%s%%', $s))
                     ->orWhere('slug', 'like', sprintf('%%%s%%', $s));
             })
-            ->when($this->request->input('is_active') !== null, fn ($q) => $q->where('is_active', $this->request->boolean('is_active')))->latest();
+            ->when(array_key_exists('is_active', $this->filters), fn ($q) => $q->where('is_active', (bool) $this->filters['is_active']))->latest();
     }
 
     /** @return string[] */

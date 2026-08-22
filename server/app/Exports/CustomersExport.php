@@ -7,7 +7,6 @@ namespace App\Exports;
 use App\Models\Customer;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\Request;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -15,14 +14,15 @@ use Maatwebsite\Excel\Concerns\WithMapping;
 
 class CustomersExport implements FromQuery, ShouldAutoSize, ShouldQueue, WithHeadings, WithMapping
 {
-    public function __construct(private readonly Request $request) {}
+    /** @param  array<string, mixed>  $filters */
+    public function __construct(private readonly array $filters = []) {}
 
     public function query(): Builder
     {
         return Customer::query()
             ->withCount('orders')
             ->withSum('orders', 'total')
-            ->when($this->request->input('search'), function ($q, $s): void {
+            ->when($this->filters['search'] ?? null, function ($q, $s): void {
                 $q->where('first_name', 'like', sprintf('%%%s%%', $s))
                     ->orWhere('last_name', 'like', sprintf('%%%s%%', $s))
                     ->orWhere('email', 'like', sprintf('%%%s%%', $s));

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\ActivityLogController;
+use App\Http\Controllers\Admin\AdminExportController;
 use App\Http\Controllers\Admin\AdminSearchController;
 use App\Http\Controllers\Admin\AffiliateCodeController;
 use App\Http\Controllers\Admin\AnalyticsController;
@@ -79,6 +80,8 @@ Route::middleware(['admin', AdminSessionTimeout::class])->prefix('panel')->name(
     Route::get('/activity-log', [ActivityLogController::class, 'index'])->middleware('role:admin|super-admin')->name('activity-log.index');
     Route::get('/activity-log/export', [ActivityLogController::class, 'export'])->middleware('role:admin|super-admin')->name('activity-log.export');
     Route::get('/preview', PreviewController::class)->name('preview');
+
+    Route::get('/exports/{export}/download', [AdminExportController::class, 'download'])->name('exports.download');
 
     Route::get('security/password', [AdminPasswordController::class, 'edit'])->name('security.password.edit');
     Route::put('security/password', [AdminPasswordController::class, 'update'])->name('security.password.update');

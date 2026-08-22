@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin\Ecommerce;
 
+use App\Enums\AdminExportTypeEnum;
 use App\Enums\OrderStatusEnum;
 use App\Enums\ShipmentStatusEnum;
-use App\Exports\OrdersExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Ecommerce\BulkUpdateOrderStatusRequest;
 use App\Http\Requests\Admin\Ecommerce\UpdateOrderStatusRequest;
+use App\Jobs\ProcessAdminExportJob;
+use App\Models\AdminExport;
 use App\Models\Order;
 use App\Models\User;
 use App\Queries\Admin\OrderIndexQuery;
@@ -19,9 +21,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Response;
-use Maatwebsite\Excel\Facades\Excel;
 use Spatie\ModelStates\Exceptions\CouldNotPerformTransition;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class OrderController extends Controller
@@ -62,11 +62,18 @@ class OrderController extends Controller
         return $invoiceService->download($order);
     }
 
-    public function export(Request $request): BinaryFileResponse
+    public function export(Request $request): RedirectResponse
     {
-        $filename = 'orders-'.now()->format('Y-m-d').'.xlsx';
+        $export = AdminExport::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => AdminExportTypeEnum::Orders,
+            'filters' => $request->only(['search', 'status', 'date_from', 'date_to']),
+            'file_name' => 'orders-'.now()->format('Y-m-d-His').'.xlsx',
+        ]);
 
-        return Excel::download(new OrdersExport($request), $filename);
+        dispatch(new ProcessAdminExportJob($export));
+
+        return back()->with('success', 'Eksport zamówień został dodany do kolejki. Otrzymasz powiadomienie, gdy plik będzie gotowy do pobrania.');
     }
 
     public function bulkUpdateStatus(BulkUpdateOrderStatusRequest $request): RedirectResponse

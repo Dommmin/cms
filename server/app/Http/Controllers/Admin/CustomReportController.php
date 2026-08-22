@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
-use App\Exports\CustomReportExport;
+use App\Enums\AdminExportTypeEnum;
 use App\Http\Controllers\Controller;
+use App\Jobs\ProcessAdminExportJob;
+use App\Models\AdminExport;
 use App\Models\CustomReport;
 use App\Services\CustomReportBuilderService;
 use Illuminate\Http\RedirectResponse;
@@ -13,9 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
-use Maatwebsite\Excel\Facades\Excel;
 use Spatie\LaravelPdf\Facades\Pdf;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 final class CustomReportController extends Controller
@@ -137,14 +137,20 @@ final class CustomReportController extends Controller
             ->header('Content-Disposition', sprintf('attachment; filename="%s.csv"', $report->name));
     }
 
-    public function exportExcel(CustomReport $report): BinaryFileResponse
+    public function exportExcel(Request $request, CustomReport $report): RedirectResponse
     {
-        $filename = str($report->name)->slug()->append('-').now()->format('Y-m-d').'.xlsx';
+        $filename = str($report->name)->slug()->append('-').now()->format('Y-m-d-His').'.xlsx';
 
-        return Excel::download(
-            new CustomReportExport($report, $this->builder),
-            $filename,
-        );
+        $export = AdminExport::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => AdminExportTypeEnum::CustomReport,
+            'filters' => ['report_id' => $report->id],
+            'file_name' => $filename,
+        ]);
+
+        dispatch(new ProcessAdminExportJob($export));
+
+        return back()->with('success', 'Eksport raportu został dodany do kolejki. Otrzymasz powiadomienie, gdy plik będzie gotowy do pobrania.');
     }
 
     public function exportPdf(CustomReport $report): \Illuminate\Http\Response

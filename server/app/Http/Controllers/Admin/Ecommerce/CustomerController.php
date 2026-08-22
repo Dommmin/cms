@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin\Ecommerce;
 
+use App\Enums\AdminExportTypeEnum;
 use App\Enums\OrderStatusEnum;
-use App\Exports\CustomersExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Ecommerce\UpdateCustomerRequest;
+use App\Jobs\ProcessAdminExportJob;
+use App\Models\AdminExport;
 use App\Models\Customer;
 use App\Models\User;
 use App\Queries\Admin\CustomerIndexQuery;
@@ -16,9 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Response;
-use Maatwebsite\Excel\Facades\Excel;
 use Spatie\Activitylog\Models\Activity;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class CustomerController extends Controller
 {
@@ -33,11 +33,18 @@ class CustomerController extends Controller
         ]);
     }
 
-    public function export(Request $request): BinaryFileResponse
+    public function export(Request $request): RedirectResponse
     {
-        $filename = 'customers-'.now()->format('Y-m-d').'.xlsx';
+        $export = AdminExport::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => AdminExportTypeEnum::Customers,
+            'filters' => $request->only(['search', 'is_active']),
+            'file_name' => 'customers-'.now()->format('Y-m-d-His').'.xlsx',
+        ]);
 
-        return Excel::download(new CustomersExport($request), $filename);
+        dispatch(new ProcessAdminExportJob($export));
+
+        return back()->with('success', 'Eksport klientów został dodany do kolejki. Otrzymasz powiadomienie, gdy plik będzie gotowy do pobrania.');
     }
 
     public function show(Customer $customer): Response

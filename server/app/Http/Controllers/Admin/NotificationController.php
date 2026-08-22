@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\AdminExportStatusEnum;
 use App\Http\Controllers\Controller;
+use App\Models\AdminExport;
 use App\Models\Order;
 use App\Models\ProductReview;
 use App\Models\ProductVariant;
@@ -190,6 +192,25 @@ class NotificationController extends Controller
                 'message' => $conversation->subject,
                 'created_at' => ($conversation->last_reply_at ?? $conversation->created_at)->toISOString(),
                 'url' => '/panel/support/'.$conversation->id,
+            ]);
+        }
+
+        $readyExports = AdminExport::query()
+            ->where('user_id', Auth::id())
+            ->where('status', AdminExportStatusEnum::Ready)
+            ->where('ready_at', '>=', now()->subDay())
+            ->latest('ready_at')
+            ->limit(5)
+            ->get();
+
+        foreach ($readyExports as $export) {
+            $notifications->push([
+                'id' => 'export-'.$export->id,
+                'type' => 'export_ready',
+                'title' => 'Eksport gotowy',
+                'message' => sprintf('"%s" jest gotowy do pobrania.', $export->file_name),
+                'created_at' => $export->ready_at->toISOString(),
+                'url' => route('admin.exports.download', $export),
             ]);
         }
 

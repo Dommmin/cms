@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin\Ecommerce;
 
 use App\Data\AdminProductData;
-use App\Exports\ProductsExport;
+use App\Enums\AdminExportTypeEnum;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\Ecommerce\ImportProductsRequest;
 use App\Http\Requests\Admin\Ecommerce\StoreProductRequest;
 use App\Http\Requests\Admin\Ecommerce\UpdateProductRequest;
 use App\Imports\ProductsImport;
 use App\Imports\ProductsImportPreview;
+use App\Jobs\ProcessAdminExportJob;
+use App\Models\AdminExport;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\CategoryAttributeSchema;
@@ -27,7 +29,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Response;
 use Maatwebsite\Excel\Facades\Excel;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class ProductController extends Controller
 {
@@ -183,11 +184,18 @@ class ProductController extends Controller
         ]);
     }
 
-    public function export(Request $request): BinaryFileResponse
+    public function export(Request $request): RedirectResponse
     {
-        $filename = 'products-'.now()->format('Y-m-d').'.xlsx';
+        $export = AdminExport::query()->create([
+            'user_id' => $request->user()->id,
+            'type' => AdminExportTypeEnum::Products,
+            'filters' => $request->only(['search', 'is_active']),
+            'file_name' => 'products-'.now()->format('Y-m-d-His').'.xlsx',
+        ]);
 
-        return Excel::download(new ProductsExport($request), $filename);
+        dispatch(new ProcessAdminExportJob($export));
+
+        return back()->with('success', 'Eksport produktów został dodany do kolejki. Otrzymasz powiadomienie, gdy plik będzie gotowy do pobrania.');
     }
 
     public function import(ImportProductsRequest $request): RedirectResponse
