@@ -1,0 +1,41 @@
+{
+	frankenphp
+	order php_server before file_server
+	auto_https disable_redirects
+}
+
+# Plain HTTP → redirect to HTTPS (matches today's :443 intent in .docker/nginx/certs, but actually enabled)
+http://localhost, http://127.0.0.1 {
+	redir https://{host}{uri} permanent
+}
+
+https://localhost, https://127.0.0.1 {
+	tls /etc/frankenphp/certs/localhost.crt /etc/frankenphp/certs/localhost.key
+
+	root * /var/www/html/public
+	encode zstd gzip
+
+	# Kubernetes-style liveness check, no PHP involved — mirrors prod.conf:11-15
+	respond /healthz 200
+
+	# Spatie media-library public storage — mirrors default.conf:18-23
+	@storage path /storage/*
+	handle @storage {
+		root * /var/www/html/storage/app/public
+		uri strip_prefix /storage
+		file_server
+		header Cache-Control "public"
+	}
+
+	# Block dot-files (except .well-known for ACME) — mirrors default.conf:47-49
+	# (Go's RE2 has no negative lookahead, so exclude .well-known via `not path`.)
+	@dotfiles {
+		path_regexp ^/\.
+		not path /.well-known/*
+	}
+	handle @dotfiles {
+		respond 404
+	}
+
+	php_server
+}

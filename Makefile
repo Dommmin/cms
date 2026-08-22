@@ -1,4 +1,4 @@
-.PHONY: up stop down build install install-local audit shell migrate fresh test setup-test-db logs pail seed fresh-seed scout-import clear sync-translations npm-build pint fix check mobile-install mobile-start mobile-start-lan mobile-start-tunnel mobile-ios mobile-android mobile-web mobile-types mobile-lint mobile-check e2e e2e-report glitchtip-up glitchtip-down glitchtip-logs nuke-volumes help
+.PHONY: up up-fpm stop down build install install-local audit shell migrate fresh test setup-test-db logs pail seed fresh-seed scout-import clear sync-translations npm-build pint fix check mobile-install mobile-start mobile-start-lan mobile-start-tunnel mobile-ios mobile-android mobile-web mobile-types mobile-lint mobile-check e2e e2e-report glitchtip-up glitchtip-down glitchtip-logs nuke-volumes help
 
 # Set environment variables
 export UID = $(shell id -u)
@@ -9,7 +9,8 @@ export PEST_PARALLEL_PROCESSES ?= 2
 # Help
 help:
 	@echo "Available commands:"
-	@echo "  up                 - Start the application"
+	@echo "  up                 - Start the application (FrankenPHP/Octane)"
+	@echo "  up-fpm             - Start the application (nginx + PHP-FPM, rollback)"
 	@echo "  down               - Stop the application"
 	@echo "  stop               - Stop the application"
 	@echo "  build              - Build containers"
@@ -69,8 +70,12 @@ nuke-volumes:
 	rm -rf server/vendor server/node_modules client/node_modules client/.next
 	@echo ">>> Done. Run 'make setup' to rebuild."
 
-# Start the application
+# Start the application (FrankenPHP/Octane — see docs/octane-migration-plan.md)
 up:
+	docker compose -f docker-compose.yml -f docker-compose.octane.yml up -d php node mysql redis mailpit minio minio-setup
+
+# Rollback: nginx + PHP-FPM stack
+up-fpm:
 	docker compose up -d php node nginx mysql redis mailpit minio minio-setup
 
 up-full:

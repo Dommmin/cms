@@ -1,0 +1,38 @@
+# Runtime switch: nginx + PHP-FPM → FrankenPHP (Laravel Octane).
+# Overrides the `php` service in place — every `docker compose exec php ...`
+# command in Makefile keeps working unchanged, on whichever runtime is active.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.octane.yml up -d php node mysql redis mailpit minio minio-setup
+#
+# Rollback: drop this file from the command (plain docker-compose.yml + nginx
+# service = the old nginx/PHP-FPM stack). See docs/octane-migration-plan.md D7.
+services:
+  php:
+    build:
+      context: .
+      dockerfile: ./.docker/frankenphp/Dockerfile
+    volumes:
+      - ./server:/var/www/html:cached
+      - server_node_modules:/var/www/html/node_modules
+      - ./.docker/php/php.ini:/usr/local/etc/php/conf.d/php.ini:ro
+      - ./.docker/frankenphp/Caddyfile:/etc/frankenphp/Caddyfile:ro
+      - ./.docker/frankenphp/supervisord.conf:/etc/supervisor/supervisord.conf:ro
+      - ./certs:/etc/frankenphp/certs:ro
+    environment:
+      COMPOSER_HOME: /tmp/composer
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+      OCTANE_SERVER: frankenphp
+      # Caddy's PKI module wants a writable $HOME/.local/share/caddy even though we
+      # supply our own cert (tls .../certs/localhost.crt) — container has no real HOME.
+      XDG_DATA_HOME: /tmp/caddy-data
+      XDG_CONFIG_HOME: /tmp/caddy-config
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+      - "5173:5173"
+
+  node:
+    environment:
+      API_URL: http://php/api/v1
