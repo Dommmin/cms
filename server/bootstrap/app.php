@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Middleware\AdminAccess;
 use App\Http\Middleware\AdminSessionTimeout;
 use App\Http\Middleware\ApiCacheHeaders;
+use App\Http\Middleware\ApplySettingsToConfig;
 use App\Http\Middleware\EnsureEmailVerified;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\HandleAppearance;
@@ -39,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(TrustCloudflareProxies::class);
         $middleware->prepend(SecurityHeaders::class);
+        $middleware->prepend(ApplySettingsToConfig::class);
 
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'admin_locale']);
 

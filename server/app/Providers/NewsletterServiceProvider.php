@@ -21,7 +21,10 @@ class NewsletterServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->singleton(function (): NewsletterProvider {
+        // bind(), not singleton() — resolved fresh per use so a provider change
+        // saved in the admin panel (newsletter_provider) takes effect on the
+        // next resolution instead of only after the Octane worker recycles.
+        $this->app->bind(function (): NewsletterProvider {
             try {
                 $provider = (string) Setting::get('newsletter', 'newsletter_provider', 'mailerlite');
             } catch (Throwable) {

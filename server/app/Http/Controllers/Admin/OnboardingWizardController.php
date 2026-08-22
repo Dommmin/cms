@@ -339,8 +339,9 @@ class OnboardingWizardController extends Controller
         Setting::set('payments', 'bank_transfer_swift', $validated['bank_transfer_swift'] ?? null);
         Setting::set('payments', 'bank_transfer_bank_name', $validated['bank_transfer_bank_name'] ?? null);
 
-        cache()->forget('settings.payments');
-        cache()->forget('settings.integrations');
+        foreach (['settings.mail', 'settings.payments', 'settings.shipping', 'settings.integrations'] as $key) {
+            cache()->forget($key);
+        }
     }
 
     private function saveShippingStep(Request $request): void
