@@ -31,9 +31,7 @@ class PageController extends ApiController
             'sections.blocks.relations',
         ]);
 
-        $this->bindPageRenderContext($page, []);
-
-        return $this->ok(new PageResource($page));
+        return $this->ok(new PageResource($page, $this->resolvePageRenderContext($page, [])));
     }
 
     public function show(Request $request, string $slug): JsonResponse
@@ -55,9 +53,7 @@ class PageController extends ApiController
                 $page->setAttribute('builder_snapshot', $cachedDraft['snapshot']);
                 resolve(PageDraftHydrator::class)->hydrate($page);
 
-                $this->bindPageRenderContext($page, $segments);
-
-                return $this->ok(new PageResource($page));
+                return $this->ok(new PageResource($page, $this->resolvePageRenderContext($page, $segments)));
             }
 
             $previewToken = $previewService->findValidToken($token);
@@ -77,9 +73,7 @@ class PageController extends ApiController
                     ]);
                 }
 
-                $this->bindPageRenderContext($page, $segments);
-
-                return $this->ok(new PageResource($page));
+                return $this->ok(new PageResource($page, $this->resolvePageRenderContext($page, $segments)));
             }
         }
 
@@ -95,22 +89,18 @@ class PageController extends ApiController
             'sections.blocks.relations',
         ]);
 
-        $this->bindPageRenderContext($page, $segments);
-
-        return $this->ok(new PageResource($page));
+        return $this->ok(new PageResource($page, $this->resolvePageRenderContext($page, $segments)));
     }
 
     /**
      * @param  list<string>  $segments
      */
-    private function bindPageRenderContext(Page $page, array $segments): void
+    private function resolvePageRenderContext(Page $page, array $segments): PageRenderContext
     {
-        $context = resolve(PageRenderContextResolver::class)->resolve(
+        return resolve(PageRenderContextResolver::class)->resolve(
             $page,
             $segments,
             app()->getLocale(),
         );
-
-        app()->instance(PageRenderContext::class, $context);
     }
 }

@@ -26,6 +26,11 @@ use Illuminate\Support\Collection;
  */
 class PageResource extends JsonResource
 {
+    public function __construct(mixed $resource, private readonly PageRenderContext $context = new PageRenderContext())
+    {
+        parent::__construct($resource);
+    }
+
     public function toArray(Request $request): array
     {
         /** @var Page $page */
@@ -418,15 +423,11 @@ class PageResource extends JsonResource
             return [];
         }
 
-        $context = app()->bound(PageRenderContext::class)
-            ? resolve(PageRenderContext::class)
-            : new PageRenderContext();
-
         $pathService = resolve(StorefrontPathService::class);
         $result = [];
 
         foreach ($autoBlocks as $block) {
-            $categoryId = $this->resolveFeaturedProductsCategoryId($block, $context);
+            $categoryId = $this->resolveFeaturedProductsCategoryId($block, $this->context);
             $limit = (int) ($block->configuration['max_items'] ?? 8);
 
             $products = Product::available()

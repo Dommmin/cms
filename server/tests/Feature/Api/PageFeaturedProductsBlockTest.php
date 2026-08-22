@@ -197,11 +197,9 @@ it('filters featured products by page render context category', function (): voi
         'sections.blocks.relations',
     ]);
 
-    app()->instance(PageRenderContext::class, new PageRenderContext(
+    $payload = new PageResource($page, new PageRenderContext(
         currentCategoryId: $electronics->id,
-    ));
-
-    $payload = new PageResource($page)->toArray(request());
+    ))->toArray(request());
     $relations = $payload['sections'][0]['blocks'][0]['relations'];
 
     expect($relations)->toHaveCount(1)
