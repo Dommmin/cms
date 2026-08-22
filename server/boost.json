@@ -21,10 +21,12 @@
     ],
     "sail": false,
     "skills": [
+        "infer-conventions",
         "cashier-stripe-development",
         "fortify-development",
         "laravel-best-practices",
         "configuring-horizon",
+        "octane-development",
         "pulse-development",
         "scout-development",
         "socialite-development",
